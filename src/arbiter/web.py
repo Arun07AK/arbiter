@@ -158,7 +158,8 @@ class TransactionMiddleware(BaseHTTPMiddleware):
 
         with st.sessionmaker() as db:
             actor = db.get(User, uid) if uid else None
-            audit.record(db, "access.denied", actor=actor, target_type="route",
+            event_id = request.path_params.get("event_id") if hasattr(request, "path_params") else None
+            audit.record(db, "access.denied", actor=actor, target_type="route", event_id=event_id,
                          target_id=request.url.path[:60],
                          detail={"method": request.method, "query": str(request.url.query)[:200], "reason": message},
                          ip_hash=ctx.ip_hash if ctx else "")

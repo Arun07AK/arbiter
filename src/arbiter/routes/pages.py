@@ -12,7 +12,7 @@ from sqlalchemy import select
 from .. import audit, authz
 from ..errors import AppError, Forbidden
 from ..judging.normalization import METHODS
-from ..models import AuditEntry, Conflict, Event, JudgeInvite, Team, Webhook, WebhookDelivery
+from ..models import AuditEntry, Conflict, Event, EventRole, JudgeInvite, Team, Webhook, WebhookDelivery
 from ..security import token_hash
 from ..services import dataio, events, judging, projects, records, results, teams, voting
 from ..services.common import Ctx, iso, phase
@@ -206,8 +206,12 @@ def manage_page(event_id: str, request: Request, tab: str = "overview", method: 
     elif tab == "audit":
         rows = ctx.db.execute(select(AuditEntry).where(AuditEntry.event_id == e.id)
                               .order_by(AuditEntry.id.desc()).limit(300)).scalars().all()
-        denied = ctx.db.execute(select(AuditEntry).where(AuditEntry.action == "access.denied")
-                                .order_by(AuditEntry.id.desc()).limit(50)).scalars().all()
+        # refusals inside this event, plus event-less refusals by people who hold a role in it
+        members = select(EventRole.user_id).where(EventRole.event_id == e.id)
+        denied = ctx.db.execute(select(AuditEntry).where(
+            AuditEntry.action == "access.denied",
+            (AuditEntry.event_id == e.id) | (AuditEntry.event_id.is_(None) & AuditEntry.actor_id.in_(members)))
+            .order_by(AuditEntry.id.desc()).limit(50)).scalars().all()
         ok, bad = audit.verify_chain(ctx.db)
         data.update(entries=rows, denied=denied, chain_ok=ok, first_bad=bad, head=audit.head_hash(ctx.db))
     elif tab == "integrations":
