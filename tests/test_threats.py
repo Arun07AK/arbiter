@@ -1,6 +1,6 @@
 """Tests for mitigations claimed in THREAT-MODEL.md that other files do not already cover."""
 
-from conftest import JUDGE_A, ORG, PARTICIPANT, at, signup
+from conftest import JUDGE_A, JUDGE_B, ORG, PARTICIPANT, at, signup
 
 from arbiter.services.voting import SHARED_IP_THRESHOLD
 
@@ -70,3 +70,20 @@ def test_login_timing_does_not_skip_hashing_for_unknown_emails(client, monkeypat
     monkeypatch.setattr(accounts, "verify_password", lambda p, h: seen.append(h) or real(p, h))
     client.post("/api/v1/auth/login", json={"email": "ghost@example.com", "password": "whatever1"})
     assert seen == [accounts._DUMMY_HASH]
+
+
+def test_cookie_delete_needs_no_json_body_but_still_checks_origin(client):
+    w = client.post(f"/api/v1/events/{EV}/webhooks", headers=ORG,
+                    json={"url": "http://127.0.0.1:9/hook", "event_types": ["results.published"]}).json()
+    evil = client.delete(f"/api/v1/webhooks/{w['id']}", headers={**ORG, "Origin": "https://evil.example"})
+    assert evil.status_code == 403 and evil.json()["error"]["code"] == "csrf"
+    assert client.delete(f"/api/v1/webhooks/{w['id']}", headers=ORG).status_code == 200
+
+
+def test_refused_request_log_only_shows_people_of_this_event(client):
+    snoop = signup(client, "snoop@example.com", name="Snoop Outsider")
+    assert client.get("/api/judge/scores?judge=jdg_24", headers=snoop).status_code == 403
+    assert client.get("/api/judge/scores?judge=jdg_24", headers=JUDGE_B).status_code == 403
+    page = client.get(f"/events/{EV}/manage?tab=audit", headers=ORG).text
+    assert "Jonas Vogel" in page
+    assert "Snoop Outsider" not in page
