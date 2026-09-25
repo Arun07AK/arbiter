@@ -7,7 +7,7 @@ import json
 from sqlalchemy import select
 
 from ..errors import NotFound
-from ..models import Event, Score, SignedRecord, TeamMember, User, Project, Assignment
+from ..models import Assignment, Event, Project, Score, SignedRecord, TeamMember, User
 from ..signing import verify
 from .common import Ctx, iso
 

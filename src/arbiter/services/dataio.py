@@ -34,7 +34,6 @@ from ..models import (
     TeamMember,
     Track,
     User,
-    Vote,
     new_id,
 )
 from ..security import canonical_email, hash_password

@@ -61,6 +61,7 @@ def create_app(settings: Settings | None = None, *, use_migrations: bool = True,
                   openapi_tags=[{"name": n} for n in ("auth", "events", "teams", "projects", "judging", "results",
                                                       "community", "audit", "webhooks", "records", "data")])
     app.state.settings = settings
+    app.state.now = None  # tests pin the clock here; production always uses real UTC time
     app.state.engine = engine
     app.state.sessionmaker = sm
     app.state.limiter = RateLimiter(enabled=settings.rate_limits)

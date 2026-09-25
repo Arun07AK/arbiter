@@ -2,19 +2,45 @@
 
 from __future__ import annotations
 
-from typing import Optional
-
 from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import JSONResponse, PlainTextResponse
 from sqlalchemy import select
 
 from .. import audit, authz
 from ..errors import Forbidden, NotFound
-from ..models import Assignment, AuditEntry, Comment, Conflict, Prize, Track, User, Webhook, WebhookDelivery
+from ..models import Assignment, AuditEntry, Comment, Conflict, Prize, Track, Webhook, WebhookDelivery
 from ..schemas import (
-    AcceptIn, Bundle, CloseIn, CommentIn, CompareIn, ConflictIn, EventCreate, EventUpdate, ExcludeIn, HideIn,
-    InviteIn, JoinIn, LeaveIn, Login, ManualAssignIn, PrizeIn, ProjectCreate, ProjectUpdate, PublishIn, RoleIn, RubricIn,
-    RunAssignmentIn, ScoreIn, Signup, TeamCreate, TokenCreate, TrackIn, TracksIn, VerifyIn, VoteIn, WebhookIn,
+    AcceptIn,
+    Bundle,
+    CloseIn,
+    CommentIn,
+    CompareIn,
+    ConflictIn,
+    EventCreate,
+    EventUpdate,
+    ExcludeIn,
+    HideIn,
+    InviteIn,
+    JoinIn,
+    LeaveIn,
+    Login,
+    ManualAssignIn,
+    PrizeIn,
+    ProjectCreate,
+    ProjectUpdate,
+    PublishIn,
+    RoleIn,
+    RubricIn,
+    RunAssignmentIn,
+    ScoreIn,
+    Signup,
+    TeamCreate,
+    TokenCreate,
+    TrackIn,
+    TracksIn,
+    VerifyIn,
+    VoteIn,
+    WebhookIn,
 )
 from ..services import accounts, dataio, events, judging, projects, records, results, teams, voting, webhooks
 from ..services.common import Ctx, get_or_404, iso, user_private
@@ -195,7 +221,7 @@ def rotate(team_id: str, ctx: Ctx = Depends(get_ctx)):
 
 
 @router.get("/projects", tags=["projects"])
-def gallery(event: Optional[str] = None, q: str = "", track: str = "", page: int = 1, per_page: int = 60,
+def gallery(event: str | None = None, q: str = "", track: str = "", page: int = 1, per_page: int = 60,
             sort: str = "title", ctx: Ctx = Depends(get_ctx)):
     rows, total = projects.gallery(ctx, event, q, track, page, per_page, sort)
     return {"total": total, "page": page, "per_page": per_page, "items": [projects.project_dict(ctx, p) for p in rows]}
@@ -343,18 +369,18 @@ def put_score(assignment_id: str, body: ScoreIn, ctx: Ctx = Depends(get_ctx)):
 
 
 @router.get("/judge/scores", tags=["judging"])
-def judge_scores(judge: Optional[str] = None, event: Optional[str] = None, ctx: Ctx = Depends(get_ctx)):
+def judge_scores(judge: str | None = None, event: str | None = None, ctx: Ctx = Depends(get_ctx)):
     """Your own scores. Passing `judge=` for anyone but yourself requires the organizer role."""
     return judging.read_judge_scores(ctx, judge, event)
 
 
 @router.get("/judges/{judge_id}/scores", tags=["judging"])
-def judge_scores_by_id(judge_id: str, event: Optional[str] = None, ctx: Ctx = Depends(get_ctx)):
+def judge_scores_by_id(judge_id: str, event: str | None = None, ctx: Ctx = Depends(get_ctx)):
     return judging.read_judge_scores(ctx, judge_id, event)
 
 
 @compat.get("/api/judge/scores", tags=["judging"], include_in_schema=False)
-def judge_scores_compat(judge: Optional[str] = None, event: Optional[str] = None, ctx: Ctx = Depends(get_ctx)):
+def judge_scores_compat(judge: str | None = None, event: str | None = None, ctx: Ctx = Depends(get_ctx)):
     return judging.read_judge_scores(ctx, judge, event)
 
 
@@ -378,7 +404,7 @@ def progress(event_id: str, ctx: Ctx = Depends(get_ctx)):
 
 
 @router.get("/events/{event_id}/leaderboard", tags=["results"])
-def leaderboard(event_id: str, method: Optional[str] = None, ctx: Ctx = Depends(get_ctx)):
+def leaderboard(event_id: str, method: str | None = None, ctx: Ctx = Depends(get_ctx)):
     return results.get_leaderboard(ctx, events.get_event(ctx, event_id), method)
 
 

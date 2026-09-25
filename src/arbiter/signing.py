@@ -28,7 +28,7 @@ class Signer:
         self.key_id = "ed25519:" + hashlib.sha256(bytes(key.verify_key)).hexdigest()[:16]
 
     @classmethod
-    def load_or_create(cls, path: Path) -> "Signer":
+    def load_or_create(cls, path: Path) -> Signer:
         if path.exists():
             key = SigningKey(base64.b64decode(path.read_text().strip()))
         else:

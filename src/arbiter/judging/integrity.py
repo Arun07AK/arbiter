@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import re
 from collections import defaultdict
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from statistics import fmean, pstdev
-from typing import Iterable, Sequence
 from urllib.parse import urlparse
 
 from .scoring import Observation

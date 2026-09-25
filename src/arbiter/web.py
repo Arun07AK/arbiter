@@ -36,7 +36,8 @@ def get_ctx(request: Request) -> Ctx:
         db = st.sessionmaker()
         token, _ = bearer_or_cookie(request)
         ctx = Ctx(db=db, user=None, settings=st.settings, limiter=st.limiter, signer=st.signer,
-                  webhooks=st.dispatcher, ip_hash=ip_hash(client_ip(request)))
+                  webhooks=st.dispatcher, ip_hash=ip_hash(client_ip(request)),
+                  now_override=getattr(st, "now", None))
         ctx.user = user_for_token(db, token, ctx.now())
         request.state.user_id = ctx.user.id if ctx.user else None
         request.state.ctx = ctx

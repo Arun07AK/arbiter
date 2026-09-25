@@ -15,7 +15,7 @@ from ..judging.bradley_terry import bradley_terry
 from ..judging.integrity import coverage_flags, judge_flags
 from ..judging.normalization import DEFAULT_METHOD, METHODS, normalize, rank
 from ..judging.scoring import Observation, composite
-from ..models import Assignment, Comparison, Event, Project, ResultSnapshot, Score, User
+from ..models import Assignment, Comparison, Event, Project, ResultSnapshot, Score
 from .common import Ctx, iso
 from .judging import judges_of, rankable_projects, rubric
 

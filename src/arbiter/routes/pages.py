@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
-from typing import Optional
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import HTMLResponse, RedirectResponse
 from sqlalchemy import select
 
 from .. import audit, authz
-from ..errors import AppError, Forbidden, NotAuthenticated
+from ..errors import AppError, Forbidden
 from ..judging.normalization import METHODS
 from ..models import AuditEntry, Conflict, Event, JudgeInvite, Team, Webhook, WebhookDelivery
 from ..security import token_hash
@@ -30,13 +29,13 @@ def register_filters(templates):
             return "not set"
         if isinstance(value, str):
             value = datetime.fromisoformat(value.replace("Z", "+00:00"))
-        s = value.astimezone(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        s = value.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC")
         return f'<time datetime="{iso(value)}">{s}</time>'
 
     def local_input(value):
         if not value:
             return ""
-        return value.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M")
+        return value.astimezone(UTC).strftime("%Y-%m-%dT%H:%M")
 
     env.filters["dt"] = dt
     env.filters["local_input"] = local_input
@@ -75,7 +74,7 @@ def signup_page(request: Request, next: str = "/", ctx: Ctx = Depends(get_ctx)):
 
 
 @router.get("/projects", response_class=HTMLResponse)
-def gallery_page(request: Request, event: Optional[str] = None, q: str = "", track: str = "", sort: str = "title",
+def gallery_page(request: Request, event: str | None = None, q: str = "", track: str = "", sort: str = "title",
                  page: int = 1, ctx: Ctx = Depends(get_ctx)):
     rows, total = projects.gallery(ctx, event, q, track, page, 60, sort)
     evs = events.list_events(ctx)
@@ -173,7 +172,7 @@ TABS = ["overview", "settings", "judges", "assignments", "results", "voting", "a
 
 
 @router.get("/events/{event_id}/manage", response_class=HTMLResponse)
-def manage_page(event_id: str, request: Request, tab: str = "overview", method: Optional[str] = None,
+def manage_page(event_id: str, request: Request, tab: str = "overview", method: str | None = None,
                 ctx: Ctx = Depends(get_ctx)):
     if ctx.user is None:
         return _login_redirect(request)

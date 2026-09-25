@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from typing import Any, TypeVar
 
 from sqlalchemy.orm import Session as DB
@@ -67,11 +67,11 @@ def parse_dt(value: Any, field_name: str) -> datetime | None:
             raise Invalid(f"{field_name}: not an ISO 8601 datetime") from e
     if dt.tzinfo is None:
         raise Invalid(f"{field_name}: timezone required (use Z for UTC)")
-    return dt.astimezone(timezone.utc)
+    return dt.astimezone(UTC)
 
 
 def iso(dt: datetime | None) -> str | None:
-    return dt.astimezone(timezone.utc).isoformat().replace("+00:00", "Z") if dt else None
+    return dt.astimezone(UTC).isoformat().replace("+00:00", "Z") if dt else None
 
 
 _SLUG = re.compile(r"[^a-z0-9]+")

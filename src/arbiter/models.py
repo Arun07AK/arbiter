@@ -13,7 +13,6 @@ from __future__ import annotations
 
 import secrets
 from datetime import datetime
-from typing import Optional
 
 from sqlalchemy import (
     Boolean,
@@ -48,7 +47,7 @@ class User(Base):
     name: Mapped[str] = mapped_column(String(200))
     password_hash: Mapped[str] = mapped_column(String(300))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
-    signup_ip_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    signup_ip_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
 
@@ -74,22 +73,22 @@ class Event(Base):
     submissions_open: Mapped[datetime] = mapped_column(UTCDateTime)
     submissions_close: Mapped[datetime] = mapped_column(UTCDateTime)
     judging_open: Mapped[datetime] = mapped_column(UTCDateTime)
-    judging_close: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    judging_close: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     voting_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
-    voting_open: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
-    voting_close: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    voting_open: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    voting_close: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     votes_per_voter: Mapped[int] = mapped_column(Integer, default=3)
     max_team_size: Mapped[int] = mapped_column(Integer, default=4)
     reviews_per_project: Mapped[int] = mapped_column(Integer, default=3)
     judging_mode: Mapped[str] = mapped_column(String(20), default="rubric")  # rubric | pairwise | both
     normalization_method: Mapped[str] = mapped_column(String(30), default="offset")
-    results_published_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
-    created_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    results_published_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
 
-    tracks: Mapped[list["Track"]] = relationship(back_populates="event", order_by="Track.position")
-    prizes: Mapped[list["Prize"]] = relationship(back_populates="event", order_by="Prize.position")
-    criteria: Mapped[list["Criterion"]] = relationship(back_populates="event", order_by="Criterion.position")
+    tracks: Mapped[list[Track]] = relationship(back_populates="event", order_by="Track.position")
+    prizes: Mapped[list[Prize]] = relationship(back_populates="event", order_by="Prize.position")
+    criteria: Mapped[list[Criterion]] = relationship(back_populates="event", order_by="Criterion.position")
 
     __table_args__ = (
         CheckConstraint("submissions_open < submissions_close", name="ck_event_submission_window"),
@@ -114,7 +113,7 @@ class Prize(Base):
     event_id: Mapped[str] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     value: Mapped[str] = mapped_column(String(120), default="")
-    track_id: Mapped[Optional[str]] = mapped_column(ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True)
+    track_id: Mapped[str | None] = mapped_column(ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True)
     position: Mapped[int] = mapped_column(Integer, default=0)
     event: Mapped[Event] = relationship(back_populates="prizes")
 
@@ -166,8 +165,8 @@ class JudgeInvite(Base):
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
     track_ids: Mapped[str] = mapped_column(Text, default="[]")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    accepted_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
-    accepted_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    accepted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
+    accepted_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
 
 
 class Team(Base):
@@ -176,9 +175,9 @@ class Team(Base):
     event_id: Mapped[str] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
     name: Mapped[str] = mapped_column(String(120))
     invite_code: Mapped[str] = mapped_column(String(64), unique=True, default=lambda: secrets.token_urlsafe(12))
-    created_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    members: Mapped[list["TeamMember"]] = relationship(cascade="all, delete-orphan")
+    members: Mapped[list[TeamMember]] = relationship(cascade="all, delete-orphan")
     # Names are not unique in the database: the Dogfood fixtures contain three
     # pairs of distinct teams sharing a name, and real events do too. New teams
     # are checked case-insensitively in services/teams.py instead.
@@ -202,21 +201,21 @@ class Project(Base):
     id: Mapped[str] = mapped_column(String(40), primary_key=True, default=lambda: new_id("prj"))
     event_id: Mapped[str] = mapped_column(ForeignKey("events.id", ondelete="CASCADE"), index=True)
     team_id: Mapped[str] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), index=True)
-    track_id: Mapped[Optional[str]] = mapped_column(ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True)
+    track_id: Mapped[str | None] = mapped_column(ForeignKey("tracks.id", ondelete="SET NULL"), nullable=True)
     title: Mapped[str] = mapped_column(String(200))
     summary: Mapped[str] = mapped_column(String(500), default="")
     description: Mapped[str] = mapped_column(Text, default="")
     repo_url: Mapped[str] = mapped_column(String(500), default="")
     demo_url: Mapped[str] = mapped_column(String(500), default="")
     status: Mapped[str] = mapped_column(String(20), default="draft")
-    submitted_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    submitted_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    duplicate_of: Mapped[Optional[str]] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
+    duplicate_of: Mapped[str | None] = mapped_column(ForeignKey("projects.id", ondelete="SET NULL"), nullable=True)
     excluded: Mapped[bool] = mapped_column(Boolean, default=False)  # organizer ruled it out of ranking
     exclusion_reason: Mapped[str] = mapped_column(String(300), default="")
     team: Mapped[Team] = relationship()
-    track: Mapped[Optional[Track]] = relationship()
+    track: Mapped[Track | None] = relationship()
     __table_args__ = (
         CheckConstraint("status in ('draft','submitted','withdrawn')", name="ck_project_status"),
         Index("ix_project_event_status", "event_id", "status"),
@@ -267,7 +266,7 @@ class Score(Base):
     comment: Mapped[str] = mapped_column(Text, default="")
     submitted_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    items: Mapped[list["ScoreItem"]] = relationship(cascade="all, delete-orphan")
+    items: Mapped[list[ScoreItem]] = relationship(cascade="all, delete-orphan")
 
 
 class ScoreItem(Base):
@@ -318,8 +317,8 @@ class AuditEntry(Base):
 
     __tablename__ = "audit_log"
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    event_id: Mapped[Optional[str]] = mapped_column(String(40), index=True, nullable=True)
-    actor_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    event_id: Mapped[str | None] = mapped_column(String(40), index=True, nullable=True)
+    actor_id: Mapped[str | None] = mapped_column(String(40), nullable=True)
     actor_label: Mapped[str] = mapped_column(String(200), default="system")
     action: Mapped[str] = mapped_column(String(60), index=True)
     target_type: Mapped[str] = mapped_column(String(40), default="")
@@ -349,11 +348,11 @@ class WebhookDelivery(Base):
     event_type: Mapped[str] = mapped_column(String(60))
     payload: Mapped[str] = mapped_column(Text)
     status: Mapped[str] = mapped_column(String(20), default="pending")  # pending | delivered | failed
-    response_code: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    response_code: Mapped[int | None] = mapped_column(Integer, nullable=True)
     attempts: Mapped[int] = mapped_column(Integer, default=0)
     error: Mapped[str] = mapped_column(Text, default="")
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
-    delivered_at: Mapped[Optional[datetime]] = mapped_column(UTCDateTime, nullable=True)
+    delivered_at: Mapped[datetime | None] = mapped_column(UTCDateTime, nullable=True)
 
 
 class SignedRecord(Base):
@@ -380,5 +379,5 @@ class ResultSnapshot(Base):
     method: Mapped[str] = mapped_column(String(30))
     payload: Mapped[str] = mapped_column(Text)
     sha256: Mapped[str] = mapped_column(String(64))
-    created_by: Mapped[Optional[str]] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_by: Mapped[str | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)

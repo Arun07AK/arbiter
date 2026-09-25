@@ -1,0 +1,21 @@
+# docker compose up  ->  http://localhost:8080, seeded with the Dogfood fixtures.
+# Needs no cloud account, hosted database, external API or network at runtime.
+# Reset to a fresh seed:  docker compose down -v && docker compose up
+services:
+  arbiter:
+    build: .
+    image: arbiter:local
+    ports:
+      - "8080:8080"
+    environment:
+      ARBITER_PUBLIC_URL: "http://localhost:8080"
+      # Demo mode: fixed session tokens for the acceptance checker and a known
+      # password for every seeded account. Set to "0" for a real deployment.
+      ARBITER_DEMO_SESSIONS: "1"
+      ARBITER_DEMO_PASSWORD: "dogfood"
+    volumes:
+      - arbiter-data:/data
+    restart: unless-stopped
+
+volumes:
+  arbiter-data:

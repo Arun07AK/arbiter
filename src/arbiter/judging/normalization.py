@@ -10,9 +10,9 @@ from __future__ import annotations
 
 import math
 from collections import defaultdict
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass, field
 from statistics import fmean, pstdev
-from typing import Callable, Iterable, Sequence
 
 from .bradley_terry import bradley_terry, pairs_from_scores
 from .scoring import Observation

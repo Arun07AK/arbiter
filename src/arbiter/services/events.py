@@ -10,7 +10,7 @@ from .. import authz
 from ..errors import Conflict, Forbidden, Invalid, NotFound
 from ..judging.normalization import METHODS
 from ..models import Criterion, Event, EventRole, JudgeTrack, Prize, Score, Track, User
-from .common import Ctx, get_or_404, iso, parse_dt, phase, slugify
+from .common import Ctx, iso, parse_dt, phase, slugify
 
 DEFAULT_CRITERIA = [
     ("functionality", "Functionality", "Does it work, end to end, as described?", 1.0),
@@ -116,7 +116,7 @@ def create_event(ctx: Ctx, data: dict) -> Event:
         if str(p.get("name", "")).strip():
             ctx.db.add(Prize(event_id=event.id, name=p["name"].strip(), value=p.get("value", ""), position=i))
     crit = data.get("criteria") or [
-        {"key": k, "label": l, "description": d, "weight": w} for k, l, d, w in DEFAULT_CRITERIA
+        {"key": k, "label": lab, "description": d, "weight": w} for k, lab, d, w in DEFAULT_CRITERIA
     ]
     for i, c in enumerate(crit):
         ctx.db.add(_criterion(event.id, c, i))

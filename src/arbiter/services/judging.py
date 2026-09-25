@@ -18,7 +18,6 @@ from ..judging.scoring import RubricCriterion, validate_values
 from ..models import (
     Assignment,
     Comparison,
-    Conflict as ConflictRow,
     Event,
     EventRole,
     JudgeInvite,
@@ -29,6 +28,9 @@ from ..models import (
     Team,
     TeamMember,
     User,
+)
+from ..models import (
+    Conflict as ConflictRow,
 )
 from ..security import token_hash
 from .common import Ctx, get_or_404, iso
