@@ -1,0 +1,17 @@
+{% extends "base.html" %}{% block title %}My hackathons{% endblock %}
+{% block content %}
+<h1>My hackathons</h1><p class="sub">{{ me.email }}</p>
+<div class="grid g2">
+{% for e, rs in roles %}
+  <div class="card"><h3 style="margin-top:0"><a href="/events/{{ e.id }}">{{ e.name }}</a></h3>
+    <div class="row">{% for r in rs|sort %}<span class="badge brand">{{ r }}</span>{% endfor %}</div>
+    <div class="row" style="margin-top:10px">
+      {% if 'participant' in rs %}<a class="btn ghost sm" href="/events/{{ e.id }}/team">My team</a>{% endif %}
+      {% if 'judge' in rs %}<a class="btn sm" href="/events/{{ e.id }}/judge">Judge</a>{% endif %}
+      {% if 'organizer' in rs %}<a class="btn sm" href="/events/{{ e.id }}/manage">Organizer console</a>{% endif %}
+    </div></div>
+{% else %}<div class="card">You have no roles yet. Open an event and join or start a team.</div>{% endfor %}
+</div>
+<h2>Certificates and signed records</h2>
+<div class="card">{% for r in recs %}<div><a href="/records/{{ r.id }}">{{ r.kind|capitalize }} record · {{ r.event_id }}</a> <span class="muted small">{{ r.created_at|dt|safe }}</span></div>{% else %}<p class="muted">Records are issued when an event publishes results.</p>{% endfor %}</div>
+{% endblock %}

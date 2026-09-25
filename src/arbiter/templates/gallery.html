@@ -1,0 +1,28 @@
+{% extends "base.html" %}{% block title %}Gallery{% endblock %}
+{% block content %}
+<h1>Project gallery</h1>
+<p class="sub">{{ total }} submitted project{{ '' if total == 1 else 's' }}{% if event %} in <a href="/events/{{ event.id }}">{{ event.name }}</a>{% endif %}.</p>
+<form class="card row" method="get" action="/projects">
+  <input name="q" value="{{ q }}" placeholder="Search title, summary or team" style="flex:2;min-width:200px">
+  <select name="event" style="flex:1;min-width:160px"><option value="">All events</option>
+    {% for ev in events %}<option value="{{ ev.id }}" {{ 'selected' if event and ev.id == event.id }}>{{ ev.name }}</option>{% endfor %}</select>
+  {% if event %}<select name="track" style="flex:1;min-width:160px"><option value="">All tracks</option>
+    {% for t in event.tracks %}<option value="{{ t.id }}" {{ 'selected' if track == t.id }}>{{ t.name }}</option>{% endfor %}</select>{% endif %}
+  <select name="sort" style="width:auto"><option value="title" {{ 'selected' if sort=='title' }}>A to Z</option><option value="newest" {{ 'selected' if sort=='newest' }}>Newest</option><option value="oldest" {{ 'selected' if sort=='oldest' }}>Oldest</option></select>
+  <button type="submit">Filter</button>
+</form>
+<div class="grid g3">
+{% for p in rows %}
+  <div class="card project-card">
+    <h3><a href="/projects/{{ p.id }}">{{ p.title }}</a></h3>
+    <div class="small muted">{{ p.team.name }}{% if p.track %} · <span class="badge">{{ p.track.name }}</span>{% endif %}</div>
+    <p>{{ p.summary }}</p>
+    {% if p.repo_url %}<a class="small" href="{{ p.repo_url }}" rel="noopener nofollow">Repository</a>{% endif %}
+  </div>
+{% else %}
+  <div class="card">No projects match.</div>
+{% endfor %}
+</div>
+{% if total > per_page %}<div class="row">{% if page > 1 %}<a class="btn ghost" href="?q={{ q }}&event={{ event.id if event else '' }}&track={{ track }}&sort={{ sort }}&page={{ page-1 }}">Previous</a>{% endif %}
+{% if page * per_page < total %}<a class="btn ghost" href="?q={{ q }}&event={{ event.id if event else '' }}&track={{ track }}&sort={{ sort }}&page={{ page+1 }}">Next</a>{% endif %}</div>{% endif %}
+{% endblock %}

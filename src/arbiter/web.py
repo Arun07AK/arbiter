@@ -1,0 +1,139 @@
+"""Glue between HTTP and services: request scoped DB session, current user, errors."""
+
+from __future__ import annotations
+
+import logging
+
+from fastapi import Request
+from fastapi.responses import HTMLResponse, JSONResponse
+from starlette.middleware.base import BaseHTTPMiddleware
+
+from . import audit
+from .errors import AppError
+from .security import ip_hash
+from .services.accounts import user_for_token
+from .services.common import Ctx
+
+log = logging.getLogger("arbiter")
+SESSION_COOKIE = "session"
+UNSAFE = {"POST", "PUT", "PATCH", "DELETE"}
+
+
+def client_ip(request: Request) -> str:
+    return request.client.host if request.client else ""
+
+
+def bearer_or_cookie(request: Request) -> tuple[str | None, str]:
+    auth = request.headers.get("authorization", "")
+    if auth.lower().startswith("bearer "):
+        return auth[7:].strip(), "bearer"
+    return request.cookies.get(SESSION_COOKIE), "cookie"
+
+
+def get_ctx(request: Request) -> Ctx:
+    st = request.app.state
+    if getattr(request.state, "ctx", None) is None:
+        db = st.sessionmaker()
+        token, _ = bearer_or_cookie(request)
+        ctx = Ctx(db=db, user=None, settings=st.settings, limiter=st.limiter, signer=st.signer,
+                  webhooks=st.dispatcher, ip_hash=ip_hash(client_ip(request)))
+        ctx.user = user_for_token(db, token, ctx.now())
+        request.state.user_id = ctx.user.id if ctx.user else None
+        request.state.ctx = ctx
+    return request.state.ctx
+
+
+def wants_json(request: Request) -> bool:
+    p = request.url.path
+    return p.startswith("/api") or "application/json" in request.headers.get("accept", "") or p.endswith(".csv")
+
+
+def install(app):
+    @app.exception_handler(AppError)
+    async def _app_error(request: Request, exc: AppError):
+        if exc.status == 403:
+            request.state.denied = exc.message
+        body = {"error": {"code": exc.code, "message": exc.message, **exc.extra}}
+        headers = {}
+        if exc.status == 429 and "retry_after" in exc.extra:
+            headers["Retry-After"] = str(int(exc.extra["retry_after"]) + 1)
+        if wants_json(request):
+            return JSONResponse(body, status_code=exc.status, headers=headers)
+        tpl = request.app.state.templates
+        ctx = getattr(request.state, "ctx", None)
+        return tpl.TemplateResponse(request, "error.html", {"error": exc, "me": ctx.user if ctx else None},
+                                    status_code=exc.status, headers=headers)
+
+    app.add_middleware(TransactionMiddleware)
+
+
+class TransactionMiddleware(BaseHTTPMiddleware):
+    """One transaction per request: commit on success, roll back on any error.
+
+    Also enforces CSRF protection for cookie authenticated writes: the body
+    must be JSON (a cross site HTML form cannot send application/json
+    without a CORS preflight, which we never grant) and a present Origin
+    header must match our host.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        if request.method in UNSAFE:
+            token, kind = bearer_or_cookie(request)
+            if kind == "cookie" and token:
+                ctype = request.headers.get("content-type", "")
+                origin = request.headers.get("origin")
+                host = request.headers.get("host", "")
+                if not ctype.startswith("application/json") or (origin and origin.split("://", 1)[-1] != host):
+                    return JSONResponse({"error": {"code": "csrf", "message": "cookie authenticated writes must be "
+                                                   "same origin JSON requests"}}, status_code=403)
+        try:
+            response = await call_next(request)
+        except Exception:
+            self._close(request, ok=False)
+            raise
+        ok = response.status_code < 400
+        try:
+            self._close(request, ok=ok)
+        except Exception:  # commit failed: report it instead of pretending success
+            log.exception("commit failed")
+            return JSONResponse({"error": {"code": "commit_failed", "message": "could not save, try again"}},
+                                status_code=500)
+        denied = getattr(request.state, "denied", None)
+        if denied is not None:
+            self._audit_denied(request, denied)
+        return response
+
+    def _close(self, request: Request, ok: bool):
+        ctx = getattr(request.state, "ctx", None)
+        if ctx is None:
+            return
+        try:
+            if ok:
+                delivery_ids = []
+                for event_id, etype, data in ctx._pending_webhooks:
+                    delivery_ids += ctx.webhooks.enqueue(ctx.db, event_id, etype, data)
+                ctx.db.commit()
+                ctx.webhooks.kick(delivery_ids)
+            else:
+                ctx.db.rollback()
+        finally:
+            ctx.db.close()
+
+    def _audit_denied(self, request: Request, message: str):
+        """403s are security events: record who tried what, in its own transaction."""
+        ctx = getattr(request.state, "ctx", None)
+        uid = getattr(request.state, "user_id", None)
+        st = request.app.state
+        from .models import User
+
+        with st.sessionmaker() as db:
+            actor = db.get(User, uid) if uid else None
+            audit.record(db, "access.denied", actor=actor, target_type="route",
+                         target_id=request.url.path[:60],
+                         detail={"method": request.method, "query": str(request.url.query)[:200], "reason": message},
+                         ip_hash=ctx.ip_hash if ctx else "")
+            db.commit()
+
+
+def html(content: str, status: int = 200) -> HTMLResponse:
+    return HTMLResponse(content, status_code=status)

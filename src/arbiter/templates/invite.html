@@ -1,0 +1,10 @@
+{% extends "base.html" %}{% block title %}Judge invite{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px">
+  <h1>Judge {{ e.name }}</h1>
+  <p class="sub">This invite was issued to <b>{{ inv.email }}</b>.</p>
+  {% if inv.accepted_at %}<div class="notice">Already accepted.</div><a class="btn" href="/events/{{ e.id }}/judge">Go to judging</a>
+  {% elif me %}<form data-api="/api/v1/judge-invites/accept" data-redirect="/events/{{ e.id }}/judge"><input type="hidden" name="token" value="{{ token }}"><div class="form-error"></div><button type="submit">Accept as {{ me.email }}</button></form>
+  {% else %}<a class="btn" href="/login?next=/judge-invite/{{ token }}">Sign in</a> <a href="/signup?next=/judge-invite/{{ token }}">or create an account with {{ inv.email }}</a>{% endif %}
+</div>
+{% endblock %}

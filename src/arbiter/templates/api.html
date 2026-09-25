@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}API{% endblock %}
+{% block content %}
+<h1>REST API</h1>
+<p class="sub">{{ info.title }} {{ info.version }}. Machine readable spec: <a href="/openapi.json">/openapi.json</a> (also committed as docs/openapi.json). Every UI action is one of these calls.</p>
+<div class="card small">
+<p><b>Auth:</b> browser cookie <code>session</code>, or <code>Authorization: Bearer &lt;token&gt;</code> from <code>POST /api/v1/auth/tokens</code>. Cookie authenticated writes must be <code>application/json</code>.</p>
+<p><b>Errors:</b> <code>{"error": {"code", "message"}}</code>. 401 not signed in, 403 not allowed, 404 not found, 409 conflict or deadline, 422 invalid, 429 rate limited.</p>
+<pre>curl -s localhost:8080/api/v1/projects?event=evt_01 | head
+curl -s -H 'Cookie: session=demo-organizer' localhost:8080/api/v1/events/evt_01/leaderboard?method=offset</pre>
+</div>
+{% for tag, ops in groups.items() %}
+<h2>{{ tag|capitalize }}</h2>
+<div class="card"><table class="small">{% for m, path, summary, desc in ops %}<tr><td style="width:80px"><span class="badge {{ 'ok' if m=='GET' else ('bad' if m=='DELETE' else 'brand') }}">{{ m }}</span></td><td class="mono">{{ path }}</td><td>{{ summary }}{% if desc %}<div class="muted">{{ desc.split('\n')[0] }}</div>{% endif %}</td></tr>{% endfor %}</table></div>
+{% endfor %}
+{% endblock %}

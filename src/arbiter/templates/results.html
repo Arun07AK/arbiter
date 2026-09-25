@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% from "macros.html" import phase_badge, event_nav %}
+{% block title %}Results · {{ e.name }}{% endblock %}
+{% block content %}
+<div class="row spread"><div><h1>Results</h1><p class="sub">{{ e.name }}</p></div>{{ phase_badge(phase) }}</div>
+{{ event_nav(e, 'results') }}
+{% if not board %}
+  <div class="card"><h3>Not published yet</h3><p>Results stay hidden until the organizers publish them. Judges cannot see each other's scores and nobody can see the leaderboard before then.</p></div>
+{% else %}
+  <div class="card small muted">Published {{ board.published_at|dt|safe }} using <b>{{ board.method_label }}</b>. Snapshot <code>{{ board.snapshot_id }}</code>, SHA-256 <code>{{ board.sha256[:20] }}…</code>. This snapshot is frozen: later changes cannot alter it, and the hash lets anyone holding a copy detect edits.</div>
+  {% if board.prizes %}<div class="grid g4">{% for p in board.prizes if p.project_id %}<div class="card"><div class="stat-label">{{ p.prize }} {{ p.value }}</div><h3 style="margin:6px 0"><a href="/projects/{{ p.project_id }}">{{ p.title }}</a></h3><div class="muted small">{{ p.team }}</div></div>{% endfor %}</div>{% endif %}
+  <div class="card"><table><tr><th class="num">#</th><th>Project</th><th>Team</th><th>Track</th><th class="num">Score</th><th class="num">±</th><th class="num">Reviews</th></tr>
+  {% for r in board.leaderboard %}<tr><td class="num"><b>{{ r.rank or '' }}</b></td><td><a href="/projects/{{ r.project_id }}">{{ r.title }}</a></td><td>{{ r.team }}</td><td>{{ r.track or '' }}</td><td class="num">{{ '%.3f'|format(r.score) if r.score is not none else '' }}</td><td class="num muted">{{ '%.2f'|format(r.stderr) if r.stderr is not none else '' }}</td><td class="num">{{ r.n_reviews }}</td></tr>{% endfor %}</table></div>
+{% endif %}
+{% if tally %}<h2>Community vote</h2><div class="card"><p class="small muted">Counted from accounts with no abuse flags; all votes shown for transparency.</p><table><tr><th>Project</th><th class="num">Trusted votes</th><th class="num">All votes</th></tr>{% for r in tally.rows %}<tr><td>{{ r.title }}</td><td class="num"><b>{{ r.trusted_votes }}</b></td><td class="num">{{ r.votes }}</td></tr>{% endfor %}</table></div>{% endif %}
+{% endblock %}

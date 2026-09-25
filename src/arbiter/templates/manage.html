@@ -1,0 +1,244 @@
+{% extends "base.html" %}{% from "macros.html" import phase_badge, event_nav %}
+{% block title %}Organizer · {{ e.name }}{% endblock %}
+{% block content %}
+<div class="row spread"><div><h1>{{ e.name }}</h1><p class="sub">Organizer console</p></div>{{ phase_badge(phase) }}</div>
+{{ event_nav(e, 'manage', ['organizer']) }}
+<div class="tabs">{% for t in tabs %}<a href="?tab={{ t }}" class="{{ 'on' if tab==t }}">{{ t|capitalize }}</a>{% endfor %}</div>
+
+{% if tab == 'overview' %}
+<div id="live-progress" data-live="4000">
+  {% set t = progress.totals %}
+  <div class="grid g4">
+    <div class="card"><div class="stat">{{ t.projects }}</div><div class="stat-label">rankable projects</div></div>
+    <div class="card"><div class="stat">{{ t.judges }}</div><div class="stat-label">judges</div></div>
+    <div class="card"><div class="stat">{{ t.done }} / {{ t.assignments }}</div><div class="stat-label">reviews done ({{ t.pct }}%)</div><div class="bar"><i style="width:{{ t.pct }}%"></i></div></div>
+    <div class="card"><div class="stat">{{ t.projects_at_target }} / {{ t.projects }}</div><div class="stat-label">projects at {{ t.reviews_per_project }} reviews</div></div>
+  </div>
+  <p class="small muted">Live: refreshes every 4 seconds · generated {{ progress.generated_at|dt|safe }} · {{ t.comparisons }} pairwise comparisons</p>
+  <div class="grid g2">
+    <div class="card"><h3>Judge progress</h3>
+      <table class="small"><tr><th>Judge</th><th class="num">Done</th><th>Progress</th></tr>
+      {% for j in progress.judges %}<tr><td>{{ j.name }} <span class="muted mono">{{ j.judge }}</span></td><td class="num">{{ j.done }}/{{ j.assigned }}</td><td style="width:40%"><div class="bar"><i style="width:{{ j.pct or 0 }}%"></i></div></td></tr>{% endfor %}</table></div>
+    <div class="card"><h3>Projects needing reviews</h3>
+      <table class="small"><tr><th>Project</th><th class="num">Done</th><th class="num">Assigned</th></tr>
+      {% for p in progress.projects if p.done < t.reviews_per_project %}<tr><td><a href="/projects/{{ p.project_id }}">{{ p.title }}</a></td><td class="num">{{ p.done }}</td><td class="num">{{ p.assigned }}</td></tr>{% else %}<tr><td colspan="3" class="muted">Every project has reached its target.</td></tr>{% endfor %}</table></div>
+  </div>
+</div>
+<div class="card"><h3>Phase controls</h3><div class="row">
+  <button class="ghost" data-action="POST /api/v1/events/{{ e.id }}/close" data-body='{"what":"submissions"}' data-confirm="Close submissions now?" {{ 'disabled' if not phase.submissions_open }}>Close submissions now</button>
+  <button class="ghost" data-action="POST /api/v1/events/{{ e.id }}/close" data-body='{"what":"judging"}' data-confirm="Close judging now? Judges will not be able to change scores." {{ 'disabled' if not phase.judging_open }}>Close judging now</button>
+  {% if e.voting_enabled %}<button class="ghost" data-action="POST /api/v1/events/{{ e.id }}/close" data-body='{"what":"voting"}' data-confirm="Close voting now? Tallies become visible and this is recorded in the audit log." {{ 'disabled' if not phase.voting_open }}>Close voting now</button>{% endif %}
+</div></div>
+
+{% elif tab == 'settings' %}
+<form class="card" data-api="/api/v1/events/{{ e.id }}" data-method="PATCH" data-ok="Saved">
+  <h3>Event</h3>
+  <div class="grid g2"><div><label>Name</label><input name="name" value="{{ e.name }}"></div><div><label>Tagline</label><input name="tagline" value="{{ e.tagline }}"></div></div>
+  <label>Description</label><textarea name="description">{{ e.description }}</textarea>
+  <p class="small muted">Times below are shown and entered in UTC.</p>
+  <div class="grid g4">
+    <div><label>Submissions open (UTC)</label><input type="datetime-local" name="submissions_open" data-type="utc" value="{{ e.submissions_open|local_input }}"></div>
+    <div><label>Submissions close (UTC)</label><input type="datetime-local" name="submissions_close" data-type="utc" value="{{ e.submissions_close|local_input }}"></div>
+    <div><label>Judging open (UTC)</label><input type="datetime-local" name="judging_open" data-type="utc" value="{{ e.judging_open|local_input }}"></div>
+    <div><label>Judging close (UTC)</label><input type="datetime-local" name="judging_close" data-type="utc" data-nullable="1" value="{{ e.judging_close|local_input }}"></div>
+    <div><label>Voting open (UTC)</label><input type="datetime-local" name="voting_open" data-type="utc" data-nullable="1" value="{{ e.voting_open|local_input }}"></div>
+    <div><label>Voting close (UTC)</label><input type="datetime-local" name="voting_close" data-type="utc" data-nullable="1" value="{{ e.voting_close|local_input }}"></div>
+    <div><label>Max team size</label><input type="number" name="max_team_size" value="{{ e.max_team_size }}"></div>
+    <div><label>Reviews per project</label><input type="number" name="reviews_per_project" value="{{ e.reviews_per_project }}"></div>
+    <div><label>Votes per voter</label><input type="number" name="votes_per_voter" value="{{ e.votes_per_voter }}"></div>
+    <div><label>Judging mode</label><select name="judging_mode">{% for m in ['rubric','both','pairwise'] %}<option {{ 'selected' if e.judging_mode==m }}>{{ m }}</option>{% endfor %}</select></div>
+    <div><label>Normalization</label><select name="normalization_method">{% for k, v in METHODS.items() %}<option value="{{ k }}" {{ 'selected' if k==e.normalization_method }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label><input type="checkbox" name="voting_enabled" style="width:auto" {{ 'checked' if e.voting_enabled }}> Community voting</label><label><input type="checkbox" name="is_public" style="width:auto" {{ 'checked' if e.is_public }}> Public event</label></div>
+  </div>
+  <div class="form-error"></div><button type="submit">Save settings</button>
+</form>
+<script>
+// datetime-local inputs on this form are UTC wall clock times
+window.utcTransform = function (b, form) {
+  form.querySelectorAll('input[data-type=utc]').forEach(function (el) {
+    if (el.value) b[el.name] = el.value + ":00Z"; else if (el.dataset.nullable) b[el.name] = null; else delete b[el.name];
+  });
+  return b;
+};
+document.addEventListener("DOMContentLoaded", function () { document.querySelector('form[data-method=PATCH]').dataset.transform = "utcTransform"; });
+</script>
+<div class="grid g2">
+  <div class="card"><h3>Tracks</h3>
+    <table class="small">{% for t in e.tracks %}<tr><td>{{ t.name }} <span class="muted mono">{{ t.id }}</span></td><td class="num"><a href="#" data-action="DELETE /api/v1/tracks/{{ t.id }}" data-confirm="Delete track {{ t.name }}?">delete</a></td></tr>{% endfor %}</table>
+    <form data-api="/api/v1/events/{{ e.id }}/tracks" class="row" style="margin-top:10px"><input name="name" placeholder="New track" required style="flex:1"><button class="sm">Add</button><div class="form-error"></div></form></div>
+  <div class="card"><h3>Prizes</h3>
+    <table class="small">{% for p in e.prizes %}<tr><td><b>{{ p.name }}</b> {{ p.value }}{% if p.track_id %} <span class="muted">track prize</span>{% endif %}</td><td class="num"><a href="#" data-action="DELETE /api/v1/prizes/{{ p.id }}" data-confirm="Delete prize?">delete</a></td></tr>{% endfor %}</table>
+    <form data-api="/api/v1/events/{{ e.id }}/prizes" class="row" style="margin-top:10px"><input name="name" placeholder="Prize" required style="flex:2"><input name="value" placeholder="Value" style="flex:1"><select name="track_id" style="flex:1"><option value="">Overall</option>{% for t in e.tracks %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select><button class="sm">Add</button><div class="form-error"></div></form></div>
+</div>
+<div class="card"><h3>Rubric</h3>
+  <p class="small muted">Weights are relative (they are normalized to 100%). Once any score exists, criteria and scales lock; weights stay editable because they are applied when results are computed, and every change is audited.</p>
+  <form data-api="/api/v1/events/{{ e.id }}/rubric" data-method="PUT" id="rubric-form" data-ok="Rubric saved">
+    <table class="small" id="rubric-rows"><tr><th>Key</th><th>Label</th><th>Description</th><th class="num">Weight</th><th class="num">Min</th><th class="num">Max</th></tr>
+    {% for c in e.criteria %}<tr><td><input name="criteria.{{ loop.index0 }}.key" value="{{ c.key }}"></td><td><input name="criteria.{{ loop.index0 }}.label" value="{{ c.label }}"></td><td><input name="criteria.{{ loop.index0 }}.description" value="{{ c.description }}"></td><td><input type="number" step="0.1" min="0" name="criteria.{{ loop.index0 }}.weight" value="{{ c.weight }}"></td><td><input type="number" name="criteria.{{ loop.index0 }}.min_score" value="{{ c.min_score }}"></td><td><input type="number" name="criteria.{{ loop.index0 }}.max_score" value="{{ c.max_score }}"></td></tr>{% endfor %}
+    </table>
+    <div class="row" style="margin-top:8px"><button type="button" class="ghost sm" id="add-criterion">Add criterion</button><button type="submit">Save rubric</button></div>
+    <div class="form-error"></div>
+  </form>
+</div>
+<script>
+window.rubricTransform = function (b) { var c = b.criteria || {}; b.criteria = Object.keys(c).sort(function (x, y) { return x - y; }).map(function (k) { return c[k]; }).filter(function (r) { return r.key; }); return b; };
+document.addEventListener("DOMContentLoaded", function () {
+  var f = document.getElementById("rubric-form"); f.dataset.transform = "rubricTransform";
+  document.getElementById("add-criterion").onclick = function () {
+    var t = document.getElementById("rubric-rows"), i = t.rows.length - 1, r = t.insertRow();
+    r.innerHTML = ['key','label','description'].map(function (k) { return '<td><input name="criteria.' + i + '.' + k + '"></td>'; }).join('') +
+      '<td><input type="number" step="0.1" min="0" name="criteria.' + i + '.weight" value="1"></td><td><input type="number" name="criteria.' + i + '.min_score" value="1"></td><td><input type="number" name="criteria.' + i + '.max_score" value="5"></td>';
+  };
+});
+</script>
+
+{% elif tab == 'judges' %}
+<div class="grid g2">
+  <div class="card"><h3>Invite a judge</h3>
+    <p class="small muted">Arbiter runs offline, so it does not send email. Copy the link and send it yourself. The link only works for the invited email address.</p>
+    <form data-api="/api/v1/events/{{ e.id }}/judge-invites" data-show="#invite-result">
+      <label>Email</label><input name="email" type="email" required>
+      <label>Expertise tracks</label><div class="row">{% for t in e.tracks %}<label style="font-weight:400"><input type="checkbox" name="track_ids" value="{{ t.id }}" data-list="1" style="width:auto"> {{ t.name }}</label>{% endfor %}</div>
+      <div class="form-error"></div><button type="submit">Create invite link</button>
+    </form>
+    <div id="invite-result" hidden><label>Invite link</label><div class="row"><input id="invite-url" data-fill="invite_url" readonly style="flex:1"><button class="ghost sm" data-copy="#invite-url">Copy</button></div></div>
+    <h3>Grant a role to an existing account</h3>
+    <form data-api="/api/v1/events/{{ e.id }}/roles" class="row"><input name="email" placeholder="email" required style="flex:2"><select name="role" style="flex:1"><option>judge</option><option>organizer</option></select><button class="sm">Grant</button><div class="form-error"></div></form>
+  </div>
+  <div class="card"><h3>Conflicts of interest</h3>
+    <p class="small muted">Hard constraint: a conflicted judge is never assigned to, and cannot score, that team. Judges on a team are always conflicted with it.</p>
+    <form data-api="/api/v1/events/{{ e.id }}/conflicts" class="grid g2">
+      <div><label>Judge</label><select name="judge_id">{% for j, tr in judges %}<option value="{{ j.id }}">{{ j.name }}</option>{% endfor %}</select></div>
+      <div><label>Team</label><select name="team_id">{% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select></div>
+      <div style="grid-column:1/-1"><label>Reason</label><input name="reason"></div>
+      <div><button class="sm">Record conflict</button><div class="form-error"></div></div>
+    </form>
+    <table class="small">{% for c in conflicts %}<tr><td class="mono">{{ c.judge_id }}</td><td class="mono">{{ c.team_id }}</td><td>{{ c.source }}</td><td>{{ c.reason }}</td></tr>{% else %}<tr><td class="muted">None recorded</td></tr>{% endfor %}</table>
+  </div>
+</div>
+<div class="card"><h3>Judges ({{ judges|length }})</h3>
+  <table class="small"><tr><th>Judge</th><th>Email</th><th>Expertise</th></tr>
+  {% for j, tr in judges %}<tr><td>{{ j.name }} <span class="muted mono">{{ j.id }}</span></td><td>{{ j.email }}</td><td>{% for t in tr %}<span class="badge">{{ track_names.get(t, t) }}</span> {% endfor %}</td></tr>{% endfor %}</table>
+</div>
+<div class="card"><h3>Invites</h3><table class="small">{% for i in invites %}<tr><td>{{ i.email }}</td><td>{{ i.created_at|dt|safe }}</td><td>{% if i.accepted_at %}<span class="badge ok">accepted</span>{% else %}<span class="badge warn">pending</span>{% endif %}</td></tr>{% else %}<tr><td class="muted">No invites yet</td></tr>{% endfor %}</table></div>
+
+{% elif tab == 'assignments' %}
+<div class="grid g2">
+  <div class="card"><h3>Algorithmic assignment</h3>
+    <p class="small muted">Min cost flow: every project gets its target number of reviews, conflicts are impossible, judges get projects in their expertise tracks where they can, and load is spread evenly (convex cost). Existing assignments and imported scores are kept; this only tops up. Deterministic: re-running on the same data gives the same plan.</p>
+    <form data-api="/api/v1/events/{{ e.id }}/assignments/run" data-show="#plan">
+      <div class="grid g2"><div><label>Reviews per project</label><input type="number" name="reviews_per_project" value="{{ e.reviews_per_project }}" min="1"></div>
+      <div><label>Track mismatch cost</label><input type="number" step="0.5" name="mismatch_cost" value="3"></div></div>
+      <label><input type="checkbox" name="dry_run" checked style="width:auto"> Preview only (dry run)</label>
+      <div class="form-error"></div><button type="submit">Plan assignments</button>
+    </form>
+    <div id="plan" hidden class="notice">Planned <b data-fill="new_assignments"></b> new assignments (<span data-fill="track_mismatches"></span> outside a judge's tracks). Uncheck preview and run again to save, then reload.</div>
+  </div>
+  <div class="card"><h3>Manual assignment</h3>
+    <form data-api="/api/v1/events/{{ e.id }}/assignments" class="grid g2">
+      <div><label>Judge</label><select name="judge_id">{% for j in judges %}<option value="{{ j.id }}">{{ j.name }}</option>{% endfor %}</select></div>
+      <div><label>Project</label><select name="project_id">{% for p in projects %}<option value="{{ p.id }}">{{ p.title }}</option>{% endfor %}</select></div>
+      <div><button class="sm">Assign</button><div class="form-error"></div></div>
+    </form>
+    <p class="small"><a href="/api/v1/events/{{ e.id }}/export/assignments.csv">Download assignments CSV</a></p>
+  </div>
+</div>
+<div class="card"><h3>Coverage</h3>
+  <table class="small"><tr><th>Project</th><th class="num">Assigned</th><th class="num">Done</th><th>Status</th></tr>
+  {% for p in progress.projects %}<tr><td><a href="/projects/{{ p.project_id }}">{{ p.title }}</a></td><td class="num">{{ p.assigned }}</td><td class="num">{{ p.done }}</td><td>{% if p.done >= e.reviews_per_project %}<span class="badge ok">complete</span>{% elif p.assigned >= e.reviews_per_project %}<span class="badge warn">in progress</span>{% else %}<span class="badge bad">under assigned</span>{% endif %}</td></tr>{% endfor %}</table>
+</div>
+
+{% elif tab == 'results' %}
+<div class="card row spread">
+  <form method="get" class="row"><input type="hidden" name="tab" value="results"><label style="margin:0">Method</label>
+    <select name="method" onchange="this.form.submit()" style="width:auto">{% for k, v in METHODS.items() %}<option value="{{ k }}" {{ 'selected' if k==method }}>{{ v }}{{ ' (event default)' if k==e.normalization_method }}</option>{% endfor %}<option value="pairwise" {{ 'selected' if method=='pairwise' }}>Pairwise Bradley-Terry (judge comparisons)</option></select></form>
+  <div class="row">
+    <a class="btn ghost sm" href="/api/v1/events/{{ e.id }}/export/results.csv">Results CSV</a>
+    {% if not e.results_published_at %}<button data-action="POST /api/v1/events/{{ e.id }}/publish" data-body='{"method":"{{ method }}"}' data-confirm="Publish results with '{{ method }}'? This freezes scores, writes a hashed snapshot and issues signed records." data-redirect="/events/{{ e.id }}/results">Publish results</button>
+    {% else %}<a class="btn" href="/events/{{ e.id }}/results">View published results</a>{% endif %}
+  </div>
+</div>
+{% if board.flags %}<div class="card"><h3>Integrity checks ({{ board.flags|length }})</h3>
+  {% for f in board.flags %}<div class="flag {{ f.severity }}"><b>{{ f.kind.replace('_',' ') }}</b> <span class="mono">{{ f.subject }}</span>: {{ f.message }}</div>{% endfor %}</div>{% endif %}
+<div class="card"><h3>Leaderboard: {{ board.method_label }}</h3>
+  <p class="small muted">{{ board.observations }} scores counted. Score is on the rubric scale; ± is one standard error. "Raw" is the plain mean before normalization. {% for n in board.notes %}{{ n }}. {% endfor %}</p>
+  <table class="small"><tr><th class="num">#</th><th>Project</th><th>Track</th><th class="num">Score</th><th class="num">±</th><th class="num">Raw</th><th class="num">Raw #</th><th class="num">Move</th><th class="num">Reviews</th></tr>
+  {% for r in board.rows %}<tr><td class="num"><b>{{ r.rank or '' }}</b></td><td><a href="/projects/{{ r.project_id }}">{{ r.title }}</a> <span class="muted">{{ r.team }}</span>{% if r.duplicate_of %} <span class="badge warn">duplicate?</span>{% endif %}</td><td>{{ r.track or '' }}</td>
+    <td class="num">{{ '%.3f'|format(r.score) if r.score is not none else '' }}</td><td class="num muted">{{ '%.2f'|format(r.stderr) if r.stderr is not none else '' }}</td><td class="num">{{ '%.2f'|format(r.raw_mean) if r.raw_mean is not none else '' }}</td><td class="num muted">{{ r.raw_rank or '' }}</td>
+    <td class="num">{% if r.rank_change %}<span class="{{ 'up' if r.rank_change > 0 else 'down' }}">{{ '+' if r.rank_change > 0 }}{{ r.rank_change }}</span>{% endif %}</td><td class="num">{{ r.n_reviews }}</td></tr>{% endfor %}</table>
+</div>
+<div class="grid g2">
+  <div class="card"><h3>Prize allocation (preview)</h3><table class="small">{% for p in board.prizes %}<tr><td><b>{{ p.prize }}</b> {{ p.value }}</td><td>{{ p.title or 'unawarded' }}{% if p.tie %} <span class="badge warn">tie</span>{% endif %}</td></tr>{% endfor %}</table></div>
+  <div class="card"><h3>Judge calibration</h3><p class="small muted">Bias is the estimated offset in rubric points (positive means generous). Sorted by size.</p>
+    <table class="small"><tr><th>Judge</th><th class="num">n</th><th class="num">Mean</th><th class="num">SD</th><th class="num">Bias</th></tr>
+    {% for j in board.judges[:15] %}<tr><td>{{ j.name }}</td><td class="num">{{ j.n }}</td><td class="num">{{ '%.2f'|format(j.mean) }}</td><td class="num">{{ '%.2f'|format(j.stdev) }}</td><td class="num {{ 'up' if j.bias > 0.15 else ('down' if j.bias < -0.15 else '') }}">{{ '%+.2f'|format(j.bias) }}</td></tr>{% endfor %}</table></div>
+</div>
+<div class="card"><h3>Method comparison</h3><p class="small muted">Rank of each project under every method. Large disagreements are where normalization matters; see JUDGING.md.</p>
+  <table class="small"><tr><th>Project</th><th class="num">n</th>{% for k, v in compare.methods.items() %}<th class="num">{{ k }}</th>{% endfor %}</tr>
+  {% for r in compare.rows[:40] %}<tr><td>{{ r.title }}</td><td class="num">{{ r.n }}</td>{% for k in compare.methods %}<td class="num">{{ r.get(k) or '' }}</td>{% endfor %}</tr>{% endfor %}</table></div>
+
+{% elif tab == 'voting' %}
+<div class="card">
+  <h3>Community voting</h3>
+  {% if not e.voting_enabled %}<p>Voting is disabled for this event. Enable it in Settings.</p>
+  {% elif tally_error %}<div class="notice">{{ tally_error }}. Counts are hidden from everyone, organizers included, until voting closes. Closing early is recorded in the audit log.</div>
+    {% if phase.voting_open %}<button class="ghost" data-action="POST /api/v1/events/{{ e.id }}/close" data-body='{"what":"voting"}' data-confirm="Close voting now?">Close voting now</button>{% endif %}
+  {% else %}
+    <p class="small muted">Ranked by trusted votes (from accounts with no abuse flags). {{ tally.flagged_voters }} voter(s) flagged.</p>
+    <table class="small"><tr><th>Project</th><th class="num">Trusted</th><th class="num">All</th></tr>{% for r in tally.rows %}<tr><td>{{ r.title }}</td><td class="num"><b>{{ r.trusted_votes }}</b></td><td class="num">{{ r.votes }}</td></tr>{% endfor %}</table>
+    {% if tally.flags %}<h3>Flags</h3><table class="small">{% for uid, reasons in tally.flags.items() %}<tr><td class="mono">{{ uid }}</td><td>{{ reasons|join('; ') }}</td></tr>{% endfor %}</table>{% endif %}
+  {% endif %}
+</div>
+
+{% elif tab == 'audit' %}
+<div class="card row spread"><div>Hash chain: {% if chain_ok %}<span class="badge ok">intact</span>{% else %}<span class="badge bad">broken at entry {{ first_bad }}</span>{% endif %} <span class="small muted">head <code>{{ head[:16] }}…</code></span></div>
+  <a class="btn ghost sm" href="/api/v1/events/{{ e.id }}/export/audit.csv">Audit CSV</a></div>
+{% if denied %}<div class="card"><h3>Refused requests (403)</h3><p class="small muted">Every refused request is logged with who tried it. This is where a judge poking at someone else's scores shows up.</p>
+  <table class="small"><tr><th>When</th><th>Who</th><th>Route</th><th>Detail</th></tr>{% for a in denied[:15] %}<tr><td>{{ a.created_at|dt|safe }}</td><td>{{ a.actor_label }}</td><td class="mono">{{ a.target_id }}</td><td class="mono small">{{ a.detail }}</td></tr>{% endfor %}</table></div>{% endif %}
+<div class="card"><h3>Event audit log</h3>
+  <table class="small"><tr><th class="num">#</th><th>When</th><th>Who</th><th>Action</th><th>Target</th><th>Detail</th></tr>
+  {% for a in entries %}<tr><td class="num muted">{{ a.id }}</td><td>{{ a.created_at|dt|safe }}</td><td>{{ a.actor_label }}</td><td><span class="badge">{{ a.action }}</span></td><td class="mono">{{ a.target_type }} {{ a.target_id }}</td><td class="mono small" style="max-width:380px;overflow-wrap:anywhere">{{ a.detail[:220] }}</td></tr>{% endfor %}</table></div>
+
+{% elif tab == 'integrations' %}
+<div class="grid g2">
+  <div class="card"><h3>Webhooks</h3>
+    <p class="small muted">POSTed as JSON after the change commits. Header <code>X-Arbiter-Signature: sha256=HMAC(secret, body)</code>. Retried 3 times. Events: project.submitted, project.updated, score.submitted, results.published, ping.</p>
+    <form data-api="/api/v1/events/{{ e.id }}/webhooks" class="row"><input name="url" placeholder="https://example.org/hook" required style="flex:1"><button class="sm">Add</button><div class="form-error"></div></form>
+    {% for h, dels in hooks %}<div style="border-top:1px solid var(--line);margin-top:10px;padding-top:10px"><div class="row spread"><code>{{ h.url }}</code><div class="row"><button class="ghost sm" data-action="POST /api/v1/webhooks/{{ h.id }}/test">Send ping</button><button class="danger sm" data-action="DELETE /api/v1/webhooks/{{ h.id }}" data-confirm="Delete webhook?">Delete</button></div></div>
+      <div class="small muted">secret <code>{{ h.secret }}</code></div>
+      <table class="small">{% for d in dels %}<tr><td>{{ d.event_type }}</td><td><span class="badge {{ 'ok' if d.status=='delivered' else ('bad' if d.status=='failed' else '') }}">{{ d.status }}</span></td><td>{{ d.response_code or '' }}</td><td class="muted">{{ d.error[:80] }}</td></tr>{% endfor %}</table></div>{% endfor %}
+  </div>
+  <div class="card"><h3>Embeddable gallery</h3>
+    <p class="small muted">Paste on any site. Read only, public projects only.</p>
+    <pre>&lt;div data-arbiter-gallery="{{ e.id }}"&gt;&lt;/div&gt;
+&lt;script src="{{ base }}/static/widget.js"&gt;&lt;/script&gt;</pre>
+    <p class="small">Or iframe <a href="/embed/{{ e.id }}">{{ base }}/embed/{{ e.id }}</a></p>
+    <h3>API token</h3><p class="small muted">For scripts: <code>Authorization: Bearer &lt;token&gt;</code>. Full reference at <a href="/api">/api</a>.</p>
+    <form data-api="/api/v1/auth/tokens" data-show="#token-out"><input type="hidden" name="label" value="console"><button class="sm">Create token</button><div class="form-error"></div></form>
+    <div id="token-out" hidden><input data-fill="token" readonly></div>
+  </div>
+</div>
+
+{% elif tab == 'data' %}
+<div class="grid g2">
+  <div class="card"><h3>Export</h3>
+    <p><a class="btn" href="/api/v1/events/{{ e.id }}/export.json">Full event bundle (JSON)</a></p>
+    <p class="small muted">Same shape as the Dogfood fixtures.json plus rubric, prizes, pending assignments and the audit head hash. Import it into another Arbiter to move an event.</p>
+    <ul>{% for k in csv_kinds %}<li><a href="/api/v1/events/{{ e.id }}/export/{{ k }}.csv">{{ k }}.csv</a></li>{% endfor %}</ul>
+  </div>
+  <div class="card"><h3>Import a new event</h3>
+    <p class="small muted">Accepts the Dogfood fixtures.json format or an Arbiter bundle. Creates a new event; nothing existing is modified. Imported people get unusable random passwords until an admin resets them.</p>
+    <form id="import-form"><input type="file" accept=".json,application/json" id="import-file"><div class="form-error" id="import-err"></div><button type="submit">Import</button></form>
+  </div>
+</div>
+<script>
+document.getElementById("import-form").addEventListener("submit", async function (ev) {
+  ev.preventDefault();
+  var f = document.getElementById("import-file").files[0], err = document.getElementById("import-err");
+  if (!f) { err.textContent = "choose a file"; return; }
+  try { var data = JSON.parse(await f.text()); var e = await window.arbiterApi("POST", "/api/v1/import", data); location.href = "/events/" + e.id + "/manage"; }
+  catch (e) { err.textContent = e.message; }
+});
+</script>
+{% endif %}
+{% endblock %}

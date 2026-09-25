@@ -1,0 +1,36 @@
+{% extends "base.html" %}{% from "macros.html" import phase_badge, event_nav %}
+{% block title %}{{ e.name }}{% endblock %}
+{% block content %}
+<div class="row spread"><div><h1>{{ e.name }}</h1><p class="sub">{{ e.tagline }}</p></div>{{ phase_badge(phase) }}</div>
+{{ event_nav(e, 'event', roles) }}
+<div class="grid g2">
+  <div class="card">
+    <h3>Timeline</h3>
+    <div class="timeline">
+      <div><b>Submissions open</b>{{ e.submissions_open|dt|safe }}</div>
+      <div><b>Submissions close</b>{{ e.submissions_close|dt|safe }}</div>
+      <div><b>Judging</b>{{ e.judging_open|dt|safe }}{% if e.judging_close %} to {{ e.judging_close|dt|safe }}{% else %}, until organizers close it{% endif %}</div>
+      {% if e.voting_enabled %}<div><b>Community voting</b>{{ e.voting_open|dt|safe }}{% if e.voting_close %} to {{ e.voting_close|dt|safe }}{% else %}, until organizers close it{% endif %}</div>{% endif %}
+      <div><b>Results</b>{% if e.results_published_at %}published {{ e.results_published_at|dt|safe }}{% else %}not yet published{% endif %}</div>
+    </div>
+    {% if e.description %}<p style="white-space:pre-wrap">{{ e.description }}</p>{% endif %}
+    <div class="row">
+      {% if phase.submissions_open %}<a class="btn" href="/events/{{ e.id }}/team">{{ 'Your team and project' if team else 'Join or start a team' }}</a>{% endif %}
+      <a class="btn ghost" href="/projects?event={{ e.id }}">Gallery ({{ project_count }})</a>
+      {% if phase.results_published %}<a class="btn" href="/events/{{ e.id }}/results">Results</a>{% endif %}
+      {% if phase.voting_open %}<a class="btn" href="/events/{{ e.id }}/vote">Vote</a>{% endif %}
+    </div>
+  </div>
+  <div class="card">
+    <h3>Tracks</h3>
+    <div class="row">{% for t in e.tracks %}<a class="badge" href="/projects?event={{ e.id }}&track={{ t.id }}">{{ t.name }}</a>{% else %}<span class="muted">No tracks</span>{% endfor %}</div>
+    <h3>Prizes</h3>
+    <ul>{% for p in e.prizes %}<li><b>{{ p.name }}</b> {{ p.value }}{% if p.track_id %} <span class="muted">({% for t in e.tracks if t.id == p.track_id %}{{ t.name }}{% endfor %} track)</span>{% endif %}</li>{% else %}<li class="muted">No prizes listed</li>{% endfor %}</ul>
+    <h3>Judging rubric</h3>
+    {% set total = e.criteria|sum(attribute='weight') %}
+    <table class="small"><tr><th>Criterion</th><th class="num">Weight</th><th class="num">Scale</th></tr>
+      {% for c in e.criteria %}<tr><td><b>{{ c.label }}</b><div class="muted">{{ c.description }}</div></td><td class="num">{{ '%.0f'|format(100 * c.weight / total if total else 0) }}%</td><td class="num">{{ c.min_score }} to {{ c.max_score }}</td></tr>{% endfor %}</table>
+    <p class="small muted">Scores are normalized across judges with: <b>{{ METHODS[e.normalization_method] }}</b>.</p>
+  </div>
+</div>
+{% endblock %}

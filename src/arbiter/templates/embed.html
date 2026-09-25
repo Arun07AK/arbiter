@@ -1,0 +1,6 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ e.name }} gallery</title><link rel="stylesheet" href="/static/app.css"><style>body{background:transparent}main{padding:12px}</style></head>
+<body><main>
+<form method="get" class="row" style="margin-bottom:12px"><input name="q" value="{{ q }}" placeholder="Search {{ rows|length }} projects" style="flex:1"><button>Search</button></form>
+<div class="grid g3">{% for p in rows %}<div class="card project-card"><h3><a href="/projects/{{ p.id }}" target="_blank" rel="noopener">{{ p.title }}</a></h3><div class="small muted">{{ p.team.name }}{% if p.track %} · {{ p.track.name }}{% endif %}</div><p>{{ p.summary }}</p></div>{% endfor %}</div>
+<p class="small muted">Powered by Arbiter · <a href="/projects?event={{ e.id }}" target="_blank" rel="noopener">{{ e.name }}</a></p>
+</main></body></html>

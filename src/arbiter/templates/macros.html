@@ -1,0 +1,15 @@
+{% macro phase_badge(ph) -%}
+{% set cls = {'accepting submissions':'ok','judging':'brand','results published':'ok','upcoming':'','judging closed':'warn'} %}
+<span class="badge {{ cls.get(ph.label,'') }}">{{ ph.label }}</span>{% if ph.voting_open %} <span class="badge brand">voting open</span>{% endif %}
+{%- endmacro %}
+{% macro event_nav(e, active, roles=None) -%}
+<div class="tabs">
+  <a href="/events/{{ e.id }}" class="{{ 'on' if active=='event' }}">Overview</a>
+  <a href="/projects?event={{ e.id }}" class="{{ 'on' if active=='gallery' }}">Gallery</a>
+  <a href="/events/{{ e.id }}/team" class="{{ 'on' if active=='team' }}">My team</a>
+  {% if e.voting_enabled %}<a href="/events/{{ e.id }}/vote" class="{{ 'on' if active=='vote' }}">Vote</a>{% endif %}
+  <a href="/events/{{ e.id }}/results" class="{{ 'on' if active=='results' }}">Results</a>
+  {% if roles and 'judge' in roles %}<a href="/events/{{ e.id }}/judge" class="{{ 'on' if active=='judge' }}">Judging</a>{% endif %}
+  {% if roles and (('organizer' in roles) or ('admin' in roles)) %}<a href="/events/{{ e.id }}/manage" class="{{ 'on' if active=='manage' }}">Organizer console</a>{% endif %}
+</div>
+{%- endmacro %}

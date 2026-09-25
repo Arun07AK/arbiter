@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block title %}Join {{ team.name }}{% endblock %}
+{% block content %}
+<div class="card" style="max-width:560px">
+  <h1>Join {{ team.name }}</h1>
+  <p class="sub">{{ e.name }} · {{ team.members|length }} of {{ e.max_team_size }} seats taken</p>
+  {% if not phase.submissions_open %}<div class="notice">Submissions are closed, so this team is locked.</div>{% endif %}
+  {% if me %}
+  <form data-api="/api/v1/teams/join" data-redirect="/events/{{ e.id }}/team"><input type="hidden" name="code" value="{{ code }}"><div class="form-error"></div><button type="submit">Join as {{ me.name }}</button></form>
+  {% else %}<a class="btn" href="/login?next=/join/{{ code }}">Sign in to join</a> <a href="/signup?next=/join/{{ code }}">or create an account</a>{% endif %}
+</div>
+{% endblock %}

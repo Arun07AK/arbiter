@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Arbiter{% endblock %} · Arbiter</title>
+<link rel="stylesheet" href="/static/app.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="top"><div class="wrap">
+  <a class="logo" href="/">⚖ Arbiter</a>
+  <nav>
+    <a href="/projects">Gallery</a>
+    <a href="/">Events</a>
+    {% if me %}<a href="/me">My hackathons</a>{% endif %}
+    {% if can_create %}<a href="/events/new">New event</a>{% endif %}
+    <a href="/api">API</a>
+  </nav>
+  <div class="who">
+    {% if me %}<span>{{ me.name }}{% if me.is_admin %} <span class="badge brand">admin</span>{% endif %}</span>
+      <a href="#" data-action="POST /api/v1/auth/logout" data-redirect="/">Sign out</a>
+    {% else %}<a href="/login">Sign in</a> <a href="/signup">Create account</a>{% endif %}
+  </div>
+</div></header>
+<main class="wrap">
+{% block content %}{% endblock %}
+</main>
+<footer class="wrap">Arbiter · open source (MIT) · self-hosted · <a href="/api">REST API</a> · <a href="/.well-known/arbiter-key.json">signing key</a></footer>
+</body>
+</html>

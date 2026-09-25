@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Record {{ rec.id }}{% endblock %}
+{% block content %}
+<div class="cert">
+  <p class="muted">{{ p.event.name }}</p>
+  <h1>{% if rec.kind == 'judge' %}Certificate of Judging{% elif p.prize %}Certificate of Achievement{% else %}Certificate of Participation{% endif %}</h1>
+  <p>This certifies that</p>
+  <h2 style="font-family:Georgia,serif;font-size:30px;margin:6px 0">{{ p.subject.name }}</h2>
+  {% if rec.kind == 'judge' %}<p>served as a judge and completed <b>{{ p.reviews_completed }}</b> project review{{ '' if p.reviews_completed == 1 else 's' }}.</p>
+  {% else %}<p>built <b>{{ p.project.title }}</b> with team <b>{{ p.team }}</b>{% if p.rank %}, finishing <b>#{{ p.rank }}</b>{% endif %}{% if p.prize %} and winning <b>{{ p.prize }}</b>{% endif %}.</p>{% endif %}
+  <p class="small muted">Issued {{ p.issued_at|dt|safe }} by {{ p.issuer }}</p>
+  <p>{% if rec.valid %}<span class="badge ok">✓ Signature valid</span>{% else %}<span class="badge bad">Signature invalid</span>{% endif %} <span class="small muted">Ed25519 · {{ rec.key_id }}</span></p>
+</div>
+<div class="card no-print" style="max-width:820px;margin:16px auto">
+  <h3>Verify it yourself</h3>
+  <p class="small muted">The signature covers exactly the bytes below. Verify offline with any Ed25519 library, or with <code>python tools/verify_record.py record.json</code> from the Arbiter repo. The public key is also published at <a href="/.well-known/arbiter-key.json">/.well-known/arbiter-key.json</a>.</p>
+  <label>Payload</label><pre>{{ rec.payload_canonical }}</pre>
+  <label>Signature (base64)</label><pre>{{ rec.signature }}</pre>
+  <label>Public key (base64)</label><pre>{{ rec.public_key }}</pre>
+  <div class="row"><a class="btn ghost sm" href="/api/v1/records/{{ rec.id }}">Download as JSON</a><button class="ghost sm" onclick="window.print()">Print certificate</button></div>
+</div>
+{% endblock %}

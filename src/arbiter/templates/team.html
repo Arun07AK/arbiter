@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% from "macros.html" import phase_badge, event_nav %}
+{% block title %}My team · {{ e.name }}{% endblock %}
+{% block content %}
+<div class="row spread"><div><h1>{{ e.name }}</h1><p class="sub">Your team and project</p></div>{{ phase_badge(phase) }}</div>
+{{ event_nav(e, 'team') }}
+{% if not phase.submissions_open %}<div class="notice">Submissions {% if now < e.submissions_open %}open {{ e.submissions_open|dt|safe }}{% else %}closed {{ e.submissions_close|dt|safe }}. Teams and projects are locked; the server refuses edits{% endif %}.</div>{% endif %}
+{% if not team %}
+  <div class="grid g2">
+    <div class="card"><h3>Start a team</h3>
+      <form data-api="/api/v1/events/{{ e.id }}/teams"><label>Team name</label><input name="name" required><div class="form-error"></div><button type="submit" {{ 'disabled' if not phase.submissions_open }}>Create team</button></form></div>
+    <div class="card"><h3>Join a team</h3><p class="muted">Ask your captain for the invite link, or paste its code.</p>
+      <form data-api="/api/v1/teams/join"><label>Invite code</label><input name="code" required><div class="form-error"></div><button type="submit" {{ 'disabled' if not phase.submissions_open }}>Join</button></form></div>
+  </div>
+{% else %}
+<div class="grid g2">
+  <div class="card">
+    <h3>{{ team.name }}</h3>
+    <ul>{% for m in team_info.members %}<li>{{ m.name }}{% if m.is_captain %} <span class="badge">captain</span>{% endif %}</li>{% endfor %}</ul>
+    <p class="small muted">{{ team_info.members|length }} of {{ e.max_team_size }} seats.</p>
+    <label>Invite link</label>
+    <div class="row"><input id="invite" readonly value="{{ team_info.invite_url }}" style="flex:1"><button class="ghost sm" data-copy="#invite">Copy</button></div>
+    <div class="row" style="margin-top:10px">
+      <button class="ghost sm" data-action="POST /api/v1/teams/{{ team.id }}/rotate-invite" data-confirm="The old link stops working. Continue?">Rotate link</button>
+      <button class="ghost sm" data-action="POST /api/v1/teams/{{ team.id }}/leave" data-confirm="Leave this team?" data-redirect="/events/{{ e.id }}">Leave team</button>
+    </div>
+  </div>
+  <div class="card">
+    {% if project %}
+      <div class="row spread"><h3 style="margin:0">Project</h3><span class="badge {{ 'ok' if project.status=='submitted' else 'warn' }}">{{ project.status }}</span></div>
+      <form data-api="/api/v1/projects/{{ project.id }}" data-method="PATCH" data-ok="Saved">
+        {% include "_project_fields.html" %}
+        <div class="form-error"></div>
+        <div class="row"><button type="submit" {{ 'disabled' if not phase.submissions_open }}>Save draft</button>
+        {% if project.status == 'draft' %}<button type="button" data-action="POST /api/v1/projects/{{ project.id }}/submit" {{ 'disabled' if not phase.submissions_open }}>Submit project</button>
+        {% else %}<button type="button" class="ghost" data-action="POST /api/v1/projects/{{ project.id }}/unsubmit" {{ 'disabled' if not phase.submissions_open }}>Back to draft</button>{% endif %}
+        <a href="/projects/{{ project.id }}">View</a></div>
+      </form>
+      <p class="small muted">You can edit until {{ e.submissions_close|dt|safe }}. Saving a submitted project keeps it submitted.</p>
+    {% else %}
+      <h3>Create your project</h3>
+      <form data-api="/api/v1/projects" data-redirect="/events/{{ e.id }}/team">
+        <input type="hidden" name="event_id" value="{{ e.id }}">
+        {% set project = None %}{% include "_project_fields.html" %}
+        <div class="form-error"></div>
+        <button type="submit" {{ 'disabled' if not phase.submissions_open }}>Save as draft</button>
+      </form>
+    {% endif %}
+  </div>
+</div>
+{% endif %}
+{% endblock %}

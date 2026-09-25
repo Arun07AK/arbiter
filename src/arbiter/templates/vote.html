@@ -1,0 +1,18 @@
+{% extends "base.html" %}{% from "macros.html" import phase_badge, event_nav %}
+{% block title %}Vote · {{ e.name }}{% endblock %}
+{% block content %}
+<div class="row spread"><div><h1>Community vote</h1><p class="sub">{{ e.name }}</p></div>{{ phase_badge(phase) }}</div>
+{{ event_nav(e, 'vote') }}
+{% if not ballot.open %}<div class="notice">Voting is not open right now.</div>{% endif %}
+<div class="card row spread"><div>You have <b>{{ ballot.remaining }}</b> of {{ ballot.budget }} votes left. One vote per project, not for your own team. Counts stay hidden until voting closes.</div>{% if ballot.voting_close %}<div class="small muted">Closes {{ ballot.voting_close|dt|safe }}</div>{% endif %}</div>
+<p class="small muted">This ballot is shuffled for you (and stays in the same order when you reload), so no project benefits from being listed first.</p>
+<div class="grid g3">
+{% for p in ballot.projects %}
+  <div class="card project-card"><h3><a href="/projects/{{ p.id }}">{{ p.title }}</a></h3><div class="small muted">{{ p.team }}{% if p.track %} · {{ p.track }}{% endif %}</div><p>{{ p.summary }}</p>
+    {% if p.own_team %}<span class="badge">your team</span>
+    {% elif p.voted %}<button class="ghost sm" data-action="DELETE /api/v1/events/{{ e.id }}/votes/{{ p.id }}" {{ 'disabled' if not ballot.open }}>✓ Voted · retract</button>
+    {% else %}<button class="sm" data-action="POST /api/v1/events/{{ e.id }}/votes" data-body='{"project_id":"{{ p.id }}"}' {{ 'disabled' if not ballot.open or ballot.remaining <= 0 }}>Vote</button>{% endif %}
+  </div>
+{% endfor %}
+</div>
+{% endblock %}

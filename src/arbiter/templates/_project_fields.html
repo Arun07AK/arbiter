@@ -1,0 +1,6 @@
+<label>Title</label><input name="title" value="{{ project.title if project else '' }}" required maxlength="200">
+<label>One line summary</label><input name="summary" value="{{ project.summary if project else '' }}" maxlength="500">
+<label>Track</label><select name="track_id"><option value="">No track</option>{% for t in e.tracks %}<option value="{{ t.id }}" {{ 'selected' if project and project.track_id == t.id }}>{{ t.name }}</option>{% endfor %}</select>
+<label>Repository URL</label><input name="repo_url" value="{{ project.repo_url if project else '' }}" placeholder="https://">
+<label>Demo URL <span class="muted">(optional)</span></label><input name="demo_url" value="{{ project.demo_url if project else '' }}" placeholder="https://">
+<label>Description</label><textarea name="description">{{ project.description if project else '' }}</textarea>

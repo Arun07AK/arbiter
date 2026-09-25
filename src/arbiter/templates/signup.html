@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}Create account{% endblock %}
+{% block content %}
+<div class="card" style="max-width:520px">
+  <h1>Create an account</h1>
+  <form data-api="/api/v1/auth/signup" data-redirect="{{ next }}">
+    <label>Name</label><input name="name" required>
+    <label>Email</label><input name="email" type="email" required>
+    <label>Password <span class="muted">(8+ characters)</span></label><input name="password" type="password" minlength="8" required>
+    <div class="form-error"></div>
+    <button type="submit">Create account</button>
+  </form>
+</div>
+{% endblock %}

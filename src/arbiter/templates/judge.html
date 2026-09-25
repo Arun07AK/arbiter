@@ -1,0 +1,51 @@
+{% extends "base.html" %}{% from "macros.html" import phase_badge, event_nav %}
+{% block title %}Judging · {{ e.name }}{% endblock %}
+{% block content %}
+<div class="row spread"><div><h1>Judging</h1><p class="sub">{{ e.name }} · {{ done }} of {{ queue|length }} reviews done</p></div>{{ phase_badge(phase) }}</div>
+{{ event_nav(e, 'judge', ['judge']) }}
+{% if not phase.judging_open %}<div class="notice">Judging is not open{% if e.results_published_at %}; results are published and scores are frozen{% endif %}. The server will refuse new scores.</div>{% endif %}
+<div class="bar" style="margin-bottom:14px"><i style="width:{{ (100 * done / queue|length) if queue else 0 }}%"></i></div>
+<div class="tabs"><a href="?tab=rubric" class="{{ 'on' if tab=='rubric' }}">Rubric scoring</a>{% if e.judging_mode != 'rubric' %}<a href="?tab=pairwise" class="{{ 'on' if tab=='pairwise' }}">Pairwise</a>{% endif %}<a href="?tab=conflicts" class="{{ 'on' if tab=='conflicts' }}">Conflicts of interest</a></div>
+{% if tab == 'rubric' %}
+  <p class="small muted">You only see your own scores. Other judges' scores are never sent to your browser, and the API refuses to return them.</p>
+  {% for q in queue %}
+  <div class="card" id="{{ q.assignment_id }}">
+    <div class="row spread"><div><h3 style="margin:0">{{ q.project.title }}</h3><div class="small muted">{{ q.project.team }}{% if q.project.track %} · {{ q.project.track }}{% endif %} · batch {{ q.batch }}</div></div>
+      <span class="badge {{ 'ok' if q.status=='done' else ('bad' if q.status=='recused' else 'warn') }}">{{ q.status }}</span></div>
+    <p>{{ q.project.summary }} {% if q.project.repo_url %}<a href="{{ q.project.repo_url }}" rel="noopener nofollow">repo</a>{% endif %}</p>
+    {% if q.status != 'recused' %}
+    <form data-api="/api/v1/assignments/{{ q.assignment_id }}/score" data-method="PUT" data-ok="Saved">
+      <div class="score-grid">
+      {% for c in e.criteria %}
+        <div><label title="{{ c.description }}">{{ c.label }} <span class="muted">{{ c.min_score }} to {{ c.max_score }}</span></label>
+        <select name="values.{{ c.key }}" data-type="number" required><option value="">choose</option>
+          {% for v in range(c.min_score, c.max_score + 1) %}<option value="{{ v }}" {{ 'selected' if q.score and q.score['values'].get(c.key) == v }}>{{ v }}</option>{% endfor %}</select></div>
+      {% endfor %}
+      </div>
+      <label>Comment <span class="muted">(visible to organizers only)</span></label><textarea name="comment" style="min-height:60px">{{ q.score.comment if q.score else '' }}</textarea>
+      <div class="form-error"></div>
+      <button type="submit" {{ 'disabled' if not phase.judging_open }}>{{ 'Update score' if q.score else 'Submit score' }}</button>
+    </form>
+    {% endif %}
+  </div>
+  {% else %}<div class="card">No assignments yet. The organizer assigns projects to judges.</div>{% endfor %}
+{% elif tab == 'pairwise' %}
+  {% if pair_error %}<div class="notice">{{ pair_error }}</div>
+  {% elif pair %}
+    <p class="sub">Which project is stronger overall? You have made {{ pair.done_by_you }} comparisons.</p>
+    <div class="pair">
+      {% for side, other in [(pair.a, pair.b), (pair.b, pair.a)] %}
+      <div class="card"><h3>{{ side.title }}</h3><div class="small muted">{{ side.team }}</div><p>{{ side.summary }}</p>
+        <button data-action="POST /api/v1/events/{{ e.id }}/pairwise" data-body='{"winner_id":"{{ side.id }}","loser_id":"{{ other.id }}"}'>This one is better</button></div>
+      {% endfor %}
+    </div>
+  {% else %}<div class="card">You have compared every pair available to you. Thank you.</div>{% endif %}
+{% else %}
+  <div class="grid g2">
+    <div class="card"><h3>Declare a conflict</h3><p class="small muted">You will be removed from that team's projects immediately. Any score you gave them stops counting.</p>
+      <form data-api="/api/v1/events/{{ e.id }}/conflicts"><label>Team</label><select name="team_id" required>{% for t in teams %}<option value="{{ t.id }}">{{ t.name }}</option>{% endfor %}</select>
+      <label>Reason</label><input name="reason" placeholder="e.g. former colleague"><div class="form-error"></div><button type="submit">Declare conflict</button></form></div>
+    <div class="card"><h3>Your conflicts</h3><ul>{% for c in conflicts %}<li>{% for t in teams if t.id == c.team_id %}{{ t.name }}{% endfor %} <span class="muted">({{ c.source }}) {{ c.reason }}</span></li>{% else %}<li class="muted">None declared</li>{% endfor %}</ul></div>
+  </div>
+{% endif %}
+{% endblock %}

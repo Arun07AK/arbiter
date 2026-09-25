@@ -1,0 +1,48 @@
+{% extends "base.html" %}{% block title %}{{ p.title }}{% endblock %}
+{% block content %}
+<p class="small"><a href="/events/{{ event.id }}">{{ event.name }}</a> / <a href="/projects?event={{ event.id }}">Gallery</a></p>
+<div class="row spread">
+  <div><h1>{{ p.title }}</h1><p class="sub">{{ p.team.name }}{% if p.track %} · {{ p.track.name }}{% endif %} · {% if p.status == 'submitted' %}submitted {{ p.submitted_at|dt|safe }}{% else %}<span class="badge warn">{{ p.status }}</span>{% endif %}</p></div>
+  <div class="row">
+    {% if is_member and phase.submissions_open %}<a class="btn ghost" href="/events/{{ event.id }}/team">Edit project</a>{% endif %}
+    {% if me and event.voting_enabled and phase.voting_open and not is_member %}
+      {% if voted %}<button class="ghost" data-action="DELETE /api/v1/events/{{ event.id }}/votes/{{ p.id }}">Retract vote</button>
+      {% else %}<button data-action="POST /api/v1/events/{{ event.id }}/votes" data-body='{"project_id":"{{ p.id }}"}'>Vote for this project</button>{% endif %}
+    {% endif %}
+  </div>
+</div>
+{% if is_org and p.duplicate_of %}<div class="notice">Flagged as a possible duplicate of <a href="/projects/{{ p.duplicate_of }}">{{ p.duplicate_of }}</a>.</div>{% endif %}
+{% if is_org and p.excluded %}<div class="notice">Excluded from ranking: {{ p.exclusion_reason }}</div>{% endif %}
+<div class="grid g2">
+  <div class="card">
+    <h3>Summary</h3><p>{{ p.summary }}</p>
+    {% if p.description %}<h3>Description</h3><p style="white-space:pre-wrap">{{ p.description }}</p>{% endif %}
+    <p>{% if p.repo_url %}<a href="{{ p.repo_url }}" rel="noopener nofollow">Repository</a>{% endif %}{% if p.demo_url %} · <a href="{{ p.demo_url }}" rel="noopener nofollow">Demo</a>{% endif %}</p>
+  </div>
+  <div class="card">
+    <h3>Team</h3>
+    <ul>{% for m in p.team.members %}<li>{{ m.user.name }}</li>{% endfor %}</ul>
+    {% if is_org %}
+      <h3>Organizer</h3>
+      {% if p.excluded %}<button class="ghost sm" data-action="POST /api/v1/projects/{{ p.id }}/exclude" data-body='{"excluded":false}'>Include in ranking again</button>
+      {% else %}<form data-api="/api/v1/projects/{{ p.id }}/exclude" class="row"><input type="hidden" name="excluded" value="true" data-type="json"><input name="reason" placeholder="Reason (required)" style="flex:1"><button class="danger sm">Exclude from ranking</button><div class="form-error"></div></form>{% endif %}
+    {% endif %}
+  </div>
+</div>
+<h2>Comments</h2>
+<div class="card">
+  {% for c in comments %}
+    <div style="border-bottom:1px solid var(--line);padding:8px 0">
+      <b>{{ c.author }}</b> <span class="small muted">{{ c.created_at|dt|safe }}</span>{% if c.hidden %} <span class="badge bad">hidden</span>{% endif %}
+      <div style="white-space:pre-wrap">{{ c.body }}</div>
+      {% if is_org %}<a class="small" href="#" data-action="POST /api/v1/comments/{{ c.id }}/hide" data-body='{"hidden": {{ 'false' if c.hidden else 'true' }} }'>{{ 'Unhide' if c.hidden else 'Hide' }}</a>{% endif %}
+    </div>
+  {% else %}<p class="muted">No comments yet.</p>{% endfor %}
+  {% if me and p.status == 'submitted' %}
+  <form data-api="/api/v1/projects/{{ p.id }}/comments" style="margin-top:12px">
+    <textarea name="body" placeholder="Say something useful" maxlength="2000" required></textarea>
+    <div class="form-error"></div><button type="submit">Post comment</button>
+  </form>
+  {% elif not me %}<p class="small"><a href="/login?next=/projects/{{ p.id }}">Sign in</a> to comment.</p>{% endif %}
+</div>
+{% endblock %}

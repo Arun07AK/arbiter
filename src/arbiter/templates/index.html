@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% from "macros.html" import phase_badge %}
+{% block title %}Events{% endblock %}
+{% block content %}
+<div class="hero">
+  <h1>Hackathon judging you can defend.</h1>
+  <p>Submissions, teams, judge assignment, weighted rubrics, cross judge normalization, community voting and signed results. Self-hosted, offline, one command.</p>
+  <div class="row"><a class="btn" href="/projects">Browse the gallery</a>{% if not me %}<a class="btn" href="/login">Sign in</a>{% endif %}</div>
+</div>
+<h2>Events</h2>
+<div class="grid g2">
+{% for e, ph in events %}
+  <div class="card">
+    <div class="row spread"><h3 style="margin:0"><a href="/events/{{ e.id }}">{{ e.name }}</a></h3>{{ phase_badge(ph) }}</div>
+    <p class="muted">{{ e.tagline }}</p>
+    <div class="small muted">Submissions close {{ e.submissions_close|dt|safe }} · {{ e.tracks|length }} tracks</div>
+  </div>
+{% else %}
+  <div class="card">No events yet.{% if can_create %} <a href="/events/new">Create one</a>.{% endif %}</div>
+{% endfor %}
+</div>
+{% endblock %}

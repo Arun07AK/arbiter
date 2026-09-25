@@ -1,0 +1,29 @@
+{% extends "base.html" %}{% block title %}Sign in{% endblock %}
+{% block content %}
+<div class="grid g2">
+<div class="card">
+  <h1>Sign in</h1>
+  <form data-api="/api/v1/auth/login" data-redirect="{{ next }}">
+    <label>Email</label><input name="email" type="email" required autofocus>
+    <label>Password</label><input name="password" type="password" required>
+    <div class="form-error"></div>
+    <button type="submit">Sign in</button> <a href="/signup?next={{ next }}">Create an account</a>
+  </form>
+</div>
+{% if demo %}
+<div class="card">
+  <h3>Demo accounts</h3>
+  <p class="small muted">This instance was seeded with the Dogfood fixtures. Every seeded account uses the demo password.</p>
+  <table class="small">
+    <tr><th>Role</th><th>Email</th></tr>
+    <tr><td>Admin</td><td class="mono">admin@arbiter.local</td></tr>
+    <tr><td>Organizer</td><td class="mono">organizer@arbiter.local</td></tr>
+    <tr><td>Judge (jdg_24)</td><td class="mono">diego.herrera@example.org</td></tr>
+    <tr><td>Judge (jdg_26)</td><td class="mono">jonas.vogel@example.org</td></tr>
+    <tr><td>Participant</td><td class="mono">priya1@example.org</td></tr>
+  </table>
+  <p class="small muted">Password: <code>{{ demo_password }}</code> (set by ARBITER_DEMO_PASSWORD). Disable demo mode in production.</p>
+</div>
+{% endif %}
+</div>
+{% endblock %}

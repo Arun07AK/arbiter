@@ -1,0 +1,25 @@
+# .dogfood.toml for Arbiter
+# Run the checker with:  python3 tools/acceptance/run.py .dogfood.toml
+# (fixtures are found at data/fixtures.json next to this file)
+
+[portal]
+base_url = "http://localhost:8080"
+
+[tiers]
+claimed = ["T1", "T2", "T3", "T4"]
+pitch = "Arbiter: a self-hosted judging platform with min cost flow judge assignment, a ridge regression judge offset model for normalization (with a published proof on the fixtures), Bradley-Terry pairwise mode, hash chained audit log and Ed25519 signed judge records."
+
+[auth]
+# Printed by the seed step when the container boots (demo mode only).
+organizer   = "Cookie: session=demo-organizer"
+judge_a     = "Cookie: session=demo-judge-a"
+judge_b     = "Cookie: session=demo-judge-b"
+participant = "Cookie: session=demo-participant"
+
+[routes]
+gallery      = "/projects"
+submit       = "/api/v1/projects"
+judge_scores = "/api/judge/scores"
+# judge_a is fixture judge jdg_24; judge_b asking for these is refused with 403
+peer_scores  = "/api/judge/scores?judge=jdg_24"
+csv_export   = "/api/v1/events/evt_01/export/results.csv"

@@ -1,0 +1,35 @@
+{% extends "base.html" %}{% block title %}New event{% endblock %}
+{% block content %}
+<h1>Create an event</h1>
+<p class="sub">Times are entered in your local time zone and stored in UTC. You become the organizer.</p>
+<form class="card" data-api="/api/v1/events" data-redirect="/events/{id}/manage">
+  <div class="grid g2">
+    <div><label>Name</label><input name="name" required placeholder="Dogfood Demo Night"></div>
+    <div><label>Tagline</label><input name="tagline" placeholder="One line"></div>
+  </div>
+  <label>Description</label><textarea name="description"></textarea>
+  <div class="grid g4">
+    <div><label>Submissions open</label><input type="datetime-local" name="submissions_open" required></div>
+    <div><label>Submissions close</label><input type="datetime-local" name="submissions_close" required></div>
+    <div><label>Judging closes <span class="muted">(optional)</span></label><input type="datetime-local" name="judging_close"></div>
+    <div><label>Max team size</label><input type="number" name="max_team_size" value="4" min="1"></div>
+  </div>
+  <div class="grid g2">
+    <div><label>Tracks <span class="muted">(one per line)</span></label><textarea name="tracks" data-type="list" placeholder="Developer tools&#10;Climate"></textarea></div>
+    <div><label>Prizes <span class="muted">(one per line)</span></label><textarea name="prizes" data-type="list" placeholder="Grand Prize&#10;Runner-Up"></textarea></div>
+  </div>
+  <div class="grid g4">
+    <div><label>Reviews per project</label><input type="number" name="reviews_per_project" value="3" min="1"></div>
+    <div><label>Judging mode</label><select name="judging_mode"><option value="rubric">Rubric</option><option value="both">Rubric + pairwise</option><option value="pairwise">Pairwise only</option></select></div>
+    <div><label>Normalization</label><select name="normalization_method">{% for k, v in METHODS.items() %}<option value="{{ k }}" {{ 'selected' if k=='offset' }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label><input type="checkbox" name="voting_enabled" style="width:auto"> Community voting</label><label>Votes per voter</label><input type="number" name="votes_per_voter" value="3" min="1"></div>
+  </div>
+  <p class="small muted">The rubric starts with Functionality, Quality and Innovation at equal weight. Change weights in the organizer console.</p>
+  <div class="form-error"></div>
+  <button type="submit">Create event</button>
+</form>
+<script>
+window.eventTransform = function (b) { b.prizes = (b.prizes || []).map(function (n) { return { name: n }; }); return b; };
+document.addEventListener("DOMContentLoaded", function () { document.querySelector("form[data-api]").dataset.transform = "eventTransform"; });
+</script>
+{% endblock %}
