@@ -38,3 +38,4 @@ th{font-size:12px;text-transform:uppercase;letter-spacing:.4px;color:var(--muted
 .cert{max-width:820px;margin:0 auto;background:#fff;border:10px double #c5a24a;padding:40px 50px;text-align:center}.cert h1{font-family:Georgia,serif;font-size:34px}
 footer{color:var(--muted);font-size:13px;padding:30px 0}
 @media print{header.top,footer,.no-print{display:none}body{background:#fff}}
+.badges{display:inline-flex;gap:6px;align-items:center;white-space:nowrap}

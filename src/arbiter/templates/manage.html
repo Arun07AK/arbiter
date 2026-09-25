@@ -181,7 +181,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <div class="card">
   <h3>Community voting</h3>
   {% if not e.voting_enabled %}<p>Voting is disabled for this event. Enable it in Settings.</p>
-  {% elif tally_error %}<div class="notice">{{ tally_error }}. Counts are hidden from everyone, organizers included, until voting closes. Closing early is recorded in the audit log.</div>
+  {% elif tally_error %}<div class="notice">Vote counts are hidden from everyone, organizers included, until voting closes. Closing early is recorded in the audit log.</div>
     {% if phase.voting_open %}<button class="ghost" data-action="POST /api/v1/events/{{ e.id }}/close" data-body='{"what":"voting"}' data-confirm="Close voting now?">Close voting now</button>{% endif %}
   {% else %}
     <p class="small muted">Ranked by trusted votes (from accounts with no abuse flags). {{ tally.flagged_voters }} voter(s) flagged.</p>

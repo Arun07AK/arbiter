@@ -1,6 +1,6 @@
 {% macro phase_badge(ph) -%}
 {% set cls = {'accepting submissions':'ok','judging':'brand','results published':'ok','upcoming':'','judging closed':'warn'} %}
-<span class="badge {{ cls.get(ph.label,'') }}">{{ ph.label }}</span>{% if ph.voting_open %} <span class="badge brand">voting open</span>{% endif %}
+<span class="badges"><span class="badge {{ cls.get(ph.label,'') }}">{{ ph.label }}</span>{% if ph.voting_open %} <span class="badge brand">voting open</span>{% endif %}</span>
 {%- endmacro %}
 {% macro event_nav(e, active, roles=None) -%}
 <div class="tabs">

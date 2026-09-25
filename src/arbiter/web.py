@@ -72,9 +72,11 @@ class TransactionMiddleware(BaseHTTPMiddleware):
     """One transaction per request: commit on success, roll back on any error.
 
     Also enforces CSRF protection for cookie authenticated writes: the body
-    must be JSON (a cross site HTML form cannot send application/json
-    without a CORS preflight, which we never grant) and a present Origin
-    header must match our host.
+    of a POST must be JSON (a cross site HTML form cannot send
+    application/json without a CORS preflight, which we never grant), and a
+    present Origin header must match our host. PUT, PATCH and DELETE cannot
+    be sent cross site without a preflight at all, so only the Origin rule
+    applies to them.
     """
 
     async def dispatch(self, request: Request, call_next):
@@ -84,7 +86,8 @@ class TransactionMiddleware(BaseHTTPMiddleware):
                 ctype = request.headers.get("content-type", "")
                 origin = request.headers.get("origin")
                 host = request.headers.get("host", "")
-                if not ctype.startswith("application/json") or (origin and origin.split("://", 1)[-1] != host):
+                bad_type = request.method == "POST" and not ctype.startswith("application/json")
+                if bad_type or (origin and origin.split("://", 1)[-1] != host):
                     return JSONResponse({"error": {"code": "csrf", "message": "cookie authenticated writes must be "
                                                    "same origin JSON requests"}}, status_code=403)
         try:

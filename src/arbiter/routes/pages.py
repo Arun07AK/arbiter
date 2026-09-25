@@ -280,3 +280,8 @@ def api_docs(request: Request, ctx: Ctx = Depends(get_ctx)):
             tag = (op.get("tags") or ["other"])[0]
             groups.setdefault(tag, []).append((method.upper(), path, op.get("summary", ""), op.get("description", "")))
     return render(request, ctx, "api.html", groups=groups, info=spec["info"])
+
+
+@router.get("/favicon.ico")
+def favicon():
+    return RedirectResponse("/static/favicon.svg", status_code=301)
