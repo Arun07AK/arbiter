@@ -13,7 +13,7 @@ T3  login brute force rate limited .......... PASS   15 bad logins: 9 x 401 then
 T4  OpenAPI document served ................. PASS   64 documented paths
 T4  API tokens for scripts .................. PASS   mint 201, use 200 as organizer@arbiter.local
 T4  signed webhooks, organizer only ......... PASS   create 201 (HMAC secret returned: True), participant list 403, delete 200
-T4  public signing key published ............ PASS   ed25519:c2cc5fa8a7a3986d
+T4  public signing key published ............ PASS   ed25519:807b881d37ba8e4d
 T4  forged judge record rejected ............ PASS   forged record reported invalid
 T4  embeddable gallery ...................... PASS   iframe page 200, script 200
 T4  bulk export, organizer only ............. PASS   organizer 200 (126 scores), participant 403

@@ -130,7 +130,7 @@ a restart does not re-import.
 
 ## Testing
 
-`pytest` runs 63 tests in about 10 seconds: a full lifecycle through the public API (create,
+`pytest` runs 73 tests in about 13 seconds: a full lifecycle through the public API (create,
 teams, submit, deadline, invites, conflicts, assignment, scoring, progress, publish, signed records,
 tampering), the authorization matrix, judging math (normalization recovers planted bias, assignment
 optimality and constraints, Bradley-Terry), voting and abuse controls, audit tamper detection,

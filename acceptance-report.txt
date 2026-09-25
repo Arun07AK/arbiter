@@ -1,7 +1,7 @@
 DOGFOOD 2026 acceptance report
 portal: http://localhost:8080
 claimed: T1 T2 T3 T4
-fixtures: /workspace/earn-60/hackathons/dogfood/app/data/fixtures.json
+fixtures: data/fixtures.json
 
 T1  gallery is public ................. PASS
 T1  project from fixtures shown ....... PASS

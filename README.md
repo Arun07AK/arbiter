@@ -22,8 +22,9 @@ so it works with the network off once the image is built.
 |---|---|
 | Official checker | `acceptance-report.txt`: 7/7 PASS, `verified T1 T2` (run.py has no T3/T4 checks, see below) |
 | Our T3/T4 probes | `acceptance-report-extended.txt`: 18/18 PASS |
-| Tests | `pytest`: 63 tests (lifecycle, authorization matrix, judging math, voting, audit, migrations, both checkers) |
+| Tests | `pytest`: 73 tests (lifecycle, authorization matrix, judging math, voting, audit, migrations, both checkers) |
 | Judging evidence | [docs/NORMALIZATION-PROOF.md](docs/NORMALIZATION-PROOF.md), reproducible with one command |
+| Demo video | DEMO_VIDEO_URL (5 minutes or less: create, submit, judge, publish) |
 | Docs | [ARCHITECTURE.md](ARCHITECTURE.md), [DATA-MODEL.md](DATA-MODEL.md), [JUDGING.md](JUDGING.md), [THREAT-MODEL.md](THREAT-MODEL.md), [docs/openapi.json](docs/openapi.json) |
 
 ## Logins (demo mode)
@@ -100,7 +101,7 @@ event: fixed tokens and a shared password are for the checker and the demo only.
 
 ```
 docker compose up -d
-python3 tools/acceptance/run.py .dogfood.toml > acceptance-report.txt
+python3 tools/acceptance/run.py .dogfood.toml --fixtures data/fixtures.json > acceptance-report.txt
 python3 tools/extended_checks.py .dogfood.toml > acceptance-report-extended.txt
 ```
 
@@ -119,7 +120,7 @@ demo instance.
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 PYTHONPATH=src ARBITER_DEMO_SESSIONS=1 python -m arbiter      # http://localhost:8080
-pytest                                                         # 63 tests
+pytest                                                         # 73 tests
 ruff check .
 python tools/normalization_proof.py                            # regenerates docs/NORMALIZATION-PROOF.md
 python tools/export_openapi.py                                 # regenerates docs/openapi.json
@@ -149,6 +150,10 @@ Written down rather than discovered by a judge:
   that only one careless judge saw. The Results tab flags those so organizers can add reviews.
 * **The audit chain is tamper evident, not tamper proof.** Someone with write access to the database
   can rewrite the whole chain; the published head hash in exports and results is what catches that.
+* **Webhooks** are retried three times in a background thread; deliveries still pending when the
+  process stops are not resumed (they stay visible as pending in the delivery log). There is no
+  private address blocklist for webhook URLs yet, so only organizers can register them.
+* **The CSP still allows inline scripts** because a few pages carry small inline scripts.
 * **The docs page is our own**, generated from the OpenAPI document, because Swagger UI loads from a
   CDN. Point any OpenAPI viewer at `/openapi.json` if you prefer it.
 
