@@ -324,7 +324,8 @@ def read_judge_scores(ctx: Ctx, judge_ref: str | None = None, event_id: str | No
 
 def judge_queue(ctx: Ctx, event: Event) -> list[dict]:
     user = authz.require_judge(ctx.db, ctx.user, event.id)
-    rows = ctx.db.execute(select(Assignment).where(Assignment.event_id == event.id, Assignment.judge_id == user.id)
+    rows = ctx.db.execute(select(Assignment).where(Assignment.event_id == event.id, Assignment.judge_id == user.id,
+                                                   Assignment.status != "recused")  # recused work leaves the queue
                           .order_by(Assignment.status.desc(), Assignment.batch, Assignment.project_id)).scalars().all()
     out = []
     for a in rows:

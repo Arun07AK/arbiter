@@ -267,7 +267,6 @@ def embed(event_id: str, request: Request, q: str = "", ctx: Ctx = Depends(get_c
     e = events.get_event(ctx, event_id)
     rows, total = projects.gallery(ctx, e.id, q=q, per_page=200)
     resp = render(request, ctx, "embed.html", e=e, rows=rows, q=q)
-    resp.headers["Content-Security-Policy"] = "frame-ancestors *"
     return resp
 
 

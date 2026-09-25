@@ -179,3 +179,12 @@ def test_next_pair_never_repeats_and_skips_ineligible():
         pair = next_pair(["a", "b", "c"], {}, seen, {}, seed=seed)
         assert pair is not None and frozenset(pair) != frozenset(("a", "b"))
     assert next_pair(["a", "b"], {}, {frozenset(("a", "b"))}, {}) is None
+
+
+def test_close_calls_are_flagged_only_when_the_gap_is_within_noise():
+    from arbiter.judging.integrity import close_call_flags
+
+    ranked = [("a", 4.30, 0.10), ("b", 4.28, 0.10), ("c", 3.50, 0.10), ("d", 3.49, 0.10)]
+    flags = close_call_flags(ranked, boundaries=2)
+    assert [f.subject for f in flags] == ["a vs b"]  # b vs c is a clear gap; c vs d is not a prize boundary
+    assert close_call_flags([("a", 4.0, None), ("b", 3.9, None)], 1) == []

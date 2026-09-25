@@ -36,7 +36,7 @@ def get_ctx(request: Request) -> Ctx:
         db = st.sessionmaker()
         token, _ = bearer_or_cookie(request)
         ctx = Ctx(db=db, user=None, settings=st.settings, limiter=st.limiter, signer=st.signer,
-                  webhooks=st.dispatcher, ip_hash=ip_hash(client_ip(request)),
+                  webhooks=st.dispatcher, ip_hash=ip_hash(client_ip(request), st.ip_salt),
                   now_override=getattr(st, "now", None))
         ctx.user = user_for_token(db, token, ctx.now())
         request.state.user_id = ctx.user.id if ctx.user else None
@@ -66,6 +66,32 @@ def install(app):
                                     status_code=exc.status, headers=headers)
 
     app.add_middleware(TransactionMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware)
+
+
+CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+       "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
+       "frame-ancestors 'none'")
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    """Conservative browser hardening on every response.
+
+    Only /embed/* may be framed (that is its purpose); everything else
+    refuses framing to stop clickjacking of organizer and judge actions.
+    """
+
+    async def dispatch(self, request: Request, call_next):
+        response = await call_next(request)
+        h = response.headers
+        h.setdefault("X-Content-Type-Options", "nosniff")
+        h.setdefault("Referrer-Policy", "same-origin")
+        if request.url.path.startswith("/embed/"):
+            h["Content-Security-Policy"] = CSP.replace("frame-ancestors 'none'", "frame-ancestors *")
+        else:
+            h.setdefault("Content-Security-Policy", CSP)
+            h.setdefault("X-Frame-Options", "DENY")
+        return response
 
 
 class TransactionMiddleware(BaseHTTPMiddleware):

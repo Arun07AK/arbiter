@@ -40,7 +40,7 @@ def judge_flags(obs: Sequence[Observation], min_n: int = 2) -> list[Flag]:
                               "they carry ranking information only through their offset"))
         if len(vals) == 1:
             flags.append(Flag("single_review_judge", "info", j,
-                              "scored only one project; their bias cannot be estimated and is shrunk to zero"))
+                              "scored only one project; their bias is barely identifiable, so the offset model shrinks it strongly toward zero"))
         if ms > 0 and abs(means[j] - mm) > 2 * ms:
             direction = "generous" if means[j] > mm else "harsh"
             flags.append(Flag("outlier_judge", "info", j,
@@ -105,3 +105,27 @@ def find_duplicates(projects: Iterable[ProjectLite]) -> list[tuple[str, str, str
         seen_title.setdefault((p.team, title), p.id)
         seen_title_any.setdefault(title, p.id)
     return out
+
+
+def close_call_flags(ranked: Sequence[tuple[str, float, float | None]], boundaries: int,
+                     label: str = "prize") -> list[Flag]:
+    """Flag prize boundaries that the data cannot actually separate.
+
+    ``ranked`` is (project, score, stderr) in rank order. For each of the
+    first ``boundaries`` boundaries (between place k and k+1) we compare the
+    score gap with the standard error of that gap. A gap smaller than one
+    standard error means the order could easily flip with one more review,
+    so the organizer is told before publishing instead of after.
+    """
+    flags = []
+    for k in range(min(boundaries, len(ranked) - 1)):
+        a, b = ranked[k], ranked[k + 1]
+        if a[2] is None or b[2] is None:
+            continue
+        gap = a[1] - b[1]
+        se = (a[2] ** 2 + b[2] ** 2) ** 0.5
+        if se > 0 and gap < se:
+            flags.append(Flag("close_call", "warn", f"{a[0]} vs {b[0]}",
+                              f"{label} boundary at place {k + 1}: gap {gap:.3f} is within one standard error "
+                              f"({se:.3f}); consider more reviews or a pairwise finalist round"))
+    return flags

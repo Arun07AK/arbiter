@@ -25,6 +25,7 @@ from ..schemas import (
     LeaveIn,
     Login,
     ManualAssignIn,
+    PasswordChange,
     PrizeIn,
     ProjectCreate,
     ProjectUpdate,
@@ -87,6 +88,15 @@ def create_token(body: TokenCreate, ctx: Ctx = Depends(get_ctx)):
     token = accounts.create_session(ctx, user, label=f"api:{body.label}"[:80])
     ctx.audit("token.create", target_type="user", target_id=user.id, detail={"label": body.label})
     return {"token": token}
+
+
+@router.post("/me/password", tags=["auth"])
+def change_password(body: PasswordChange, request: Request, ctx: Ctx = Depends(get_ctx)):
+    """Change your password. Every other session and API token is revoked."""
+    user = authz.require_login(ctx.user)
+    token, _ = bearer_or_cookie(request)
+    return {"ok": True, "sessions_revoked": accounts.change_password(ctx, user, body.current_password,
+                                                                     body.new_password, token)}
 
 
 @router.get("/me", tags=["auth"])

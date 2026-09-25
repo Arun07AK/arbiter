@@ -353,7 +353,7 @@ def build(sims: int, seed: int) -> str:
     for a in ORDER:
         w(f"| {a} | " + " | ".join(f"{spearman(sc[a], sc[b]):.2f}" for b in ORDER) + " |")
     w("")
-    w("The organizer sees this comparison live on the Results tab (`/api/v1/events/{id}/compare`) "
+    w("The organizer sees this comparison live on the Results tab (`/api/v1/events/{id}/methods`) "
       "before choosing which method to publish, and the choice is written to the audit log and into "
       "the signed results snapshot.")
     w("")

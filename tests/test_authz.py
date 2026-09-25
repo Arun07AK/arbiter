@@ -122,3 +122,11 @@ def test_drafts_are_invisible_to_strangers(client, app):
     assert client.get(f"/api/v1/projects/{p['id']}", headers=h).status_code == 200
     assert team["invite_code"]
     assert "invite_code" not in client.get(f"/api/v1/teams/{team['id']}", headers=JUDGE_A).json()
+
+
+def test_security_headers_and_framing(client):
+    r = client.get("/projects")
+    assert r.headers["X-Frame-Options"] == "DENY" and "frame-ancestors 'none'" in r.headers["Content-Security-Policy"]
+    assert r.headers["X-Content-Type-Options"] == "nosniff"
+    e = client.get("/embed/evt_01")
+    assert "X-Frame-Options" not in e.headers and "frame-ancestors *" in e.headers["Content-Security-Policy"]

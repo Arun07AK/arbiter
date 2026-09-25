@@ -144,5 +144,10 @@
     });
   }
 
-  document.addEventListener("DOMContentLoaded", function () { localize(); live(); });
+  function announce() {
+    // form messages are announced by screen readers when they change
+    document.querySelectorAll(".form-error").forEach(function (el) { el.setAttribute("aria-live", "polite"); });
+  }
+
+  document.addEventListener("DOMContentLoaded", function () { localize(); live(); announce(); });
 })();

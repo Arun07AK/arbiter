@@ -50,8 +50,26 @@ def canonical_email(email: str) -> str:
     return f"{local}@{domain}"
 
 
+def load_or_create_secret(path) -> str:
+    """A random per instance secret kept in the data volume (used to key IP hashes)."""
+    if path.exists():
+        return path.read_text().strip()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    value = secrets.token_hex(32)
+    path.write_text(value)
+    try:
+        path.chmod(0o600)
+    except OSError:  # pragma: no cover
+        pass
+    return value
+
+
 def ip_hash(ip: str | None, salt: str = "arbiter") -> str:
-    """We keep a salted hash of the client IP, never the IP itself."""
+    """We keep a keyed hash of the client IP, never the IP itself.
+
+    The key is a random per instance secret (see main.py), so the IPv4
+    space cannot be brute forced back from a leaked database alone.
+    """
     if not ip:
         return ""
-    return hashlib.sha256(f"{salt}:{ip}".encode()).hexdigest()[:32]
+    return hmac.new(salt.encode(), ip.encode(), hashlib.sha256).hexdigest()[:32]

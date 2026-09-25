@@ -12,7 +12,7 @@ from .. import audit as audit_mod
 from .. import authz
 from ..errors import Conflict, Forbidden, Invalid
 from ..judging.bradley_terry import bradley_terry
-from ..judging.integrity import coverage_flags, judge_flags
+from ..judging.integrity import close_call_flags, coverage_flags, judge_flags
 from ..judging.normalization import DEFAULT_METHOD, METHODS, normalize, rank
 from ..judging.scoring import Observation, composite
 from ..models import Assignment, Comparison, Event, Project, ResultSnapshot, Score
@@ -71,6 +71,10 @@ def leaderboard(ctx: Ctx, event: Event, method: str | None = None) -> dict:
         j["name"] = names.get(j["judge"], j["judge"])
     counts = Counter(o.project for o in obs)
     flags = judge_flags(obs) + coverage_flags({p.id: counts.get(p.id, 0) for p in projects}, event.reviews_per_project)
+    overall = sum(1 for z in event.prizes if z.track_id is None)
+    ranked = [(r["project_id"], r["score"], r["stderr"]) for r in rows if r["rank"] and r["project_id"] not in
+              {p.id for p in projects if p.excluded}]
+    flags += close_call_flags(ranked, overall)
     for p in projects:
         if p.duplicate_of:
             from ..judging.integrity import Flag

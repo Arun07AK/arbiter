@@ -13,6 +13,7 @@ from ..security import canonical_email, hash_password, new_token, token_hash, ve
 from .common import Ctx
 
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_DUMMY_HASH = hash_password("not a real password")
 
 
 def signup(ctx: Ctx, email: str, name: str, password: str) -> User:
@@ -62,12 +63,32 @@ def login(ctx: Ctx, email: str, password: str) -> tuple[User, str]:
     ctx.limit("login", ctx.ip_hash or "anon")
     email = (email or "").strip().lower()
     user = ctx.db.execute(select(User).where(User.email == email)).scalar_one_or_none()
-    if user is None or not verify_password(password or "", user.password_hash):
+    # Hash even for unknown emails, so response time does not reveal which accounts exist.
+    ok = verify_password(password or "", user.password_hash if user else _DUMMY_HASH)
+    if user is None or not ok:
         raise NotAuthenticated("wrong email or password")
     token = create_session(ctx, user)
     ctx.user = user
     ctx.audit("user.login", target_type="user", target_id=user.id)
     return user, token
+
+
+def change_password(ctx: Ctx, user: User, current: str, new: str, keep_token: str | None) -> int:
+    """Change the password and sign out every other session and API token."""
+    ctx.limit("login", ctx.ip_hash or "anon")
+    if not verify_password(current or "", user.password_hash):
+        raise NotAuthenticated("current password is wrong")
+    if len(new or "") < 8:
+        raise Invalid("password must be at least 8 characters")
+    user.password_hash = hash_password(new)
+    keep = token_hash(keep_token) if keep_token else None
+    revoked = 0
+    for s in ctx.db.execute(select(Session).where(Session.user_id == user.id)).scalars():
+        if s.token_hash != keep:
+            ctx.db.delete(s)
+            revoked += 1
+    ctx.audit("user.password_change", target_type="user", target_id=user.id, detail={"sessions_revoked": revoked})
+    return revoked
 
 
 def logout(ctx: Ctx, token: str | None):

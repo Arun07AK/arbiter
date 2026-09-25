@@ -1,4 +1,15 @@
-{% extends "base.html" %}{% block title %}My hackathons{% endblock %}
+{% extends "base.html" %}{% block title %}My hackathons<h2>Account</h2>
+<div class="card" style="max-width:520px">
+  <h3 style="margin-top:0">Change password</h3>
+  <p class="small muted">Signs out every other browser and revokes your API tokens.</p>
+  <form data-api="/api/v1/me/password" data-ok="Password changed. Other sessions were signed out.">
+    <label for="pw-cur">Current password</label><input id="pw-cur" name="current_password" type="password" required autocomplete="current-password">
+    <label for="pw-new">New password (8 or more characters)</label><input id="pw-new" name="new_password" type="password" minlength="8" required autocomplete="new-password">
+    <div class="form-error"></div>
+    <button type="submit">Change password</button>
+  </form>
+</div>
+{% endblock %}
 {% block content %}
 <h1>My hackathons</h1><p class="sub">{{ me.email }}</p>
 <div class="grid g2">
@@ -14,4 +25,15 @@
 </div>
 <h2>Certificates and signed records</h2>
 <div class="card">{% for r in recs %}<div><a href="/records/{{ r.id }}">{{ r.kind|capitalize }} record · {{ r.event_id }}</a> <span class="muted small">{{ r.created_at|dt|safe }}</span></div>{% else %}<p class="muted">Records are issued when an event publishes results.</p>{% endfor %}</div>
+<h2>Account</h2>
+<div class="card" style="max-width:520px">
+  <h3 style="margin-top:0">Change password</h3>
+  <p class="small muted">Signs out every other browser and revokes your API tokens.</p>
+  <form data-api="/api/v1/me/password" data-ok="Password changed. Other sessions were signed out.">
+    <label for="pw-cur">Current password</label><input id="pw-cur" name="current_password" type="password" required autocomplete="current-password">
+    <label for="pw-new">New password (8 or more characters)</label><input id="pw-new" name="new_password" type="password" minlength="8" required autocomplete="new-password">
+    <div class="form-error"></div>
+    <button type="submit">Change password</button>
+  </form>
+</div>
 {% endblock %}

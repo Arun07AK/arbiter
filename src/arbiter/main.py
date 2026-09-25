@@ -13,6 +13,7 @@ from . import __version__
 from .config import Settings, load_settings
 from .db import Base, make_engine, make_sessionmaker
 from .ratelimit import RateLimiter
+from .security import load_or_create_secret
 from .services.webhooks import Dispatcher
 from .signing import Signer
 
@@ -66,6 +67,7 @@ def create_app(settings: Settings | None = None, *, use_migrations: bool = True,
     app.state.sessionmaker = sm
     app.state.limiter = RateLimiter(enabled=settings.rate_limits)
     app.state.signer = Signer.load_or_create(settings.data_dir / "signing_key.b64")
+    app.state.ip_salt = load_or_create_secret(settings.data_dir / "ip_salt.txt")
     app.state.dispatcher = Dispatcher(sm, settings)
     app.state.templates = Jinja2Templates(directory=str(HERE / "templates"))
     from .routes import pages

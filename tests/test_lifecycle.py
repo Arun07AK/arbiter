@@ -188,3 +188,16 @@ def test_login_logout_and_sessions(client):
     assert client.post("/api/v1/auth/login", json={"email": "organizer@arbiter.local", "password": "nope"}).status_code == 401
     client.post("/api/v1/auth/logout", headers=h)
     assert client.get("/api/v1/me", headers=h).status_code == 401
+
+
+def test_password_change_revokes_other_sessions(client):
+    h1 = signup(client, "pw@example.com", password="password123")
+    h2 = login(client, "pw@example.com", "password123")
+    r = client.post("/api/v1/me/password", headers=h1, json={"current_password": "nope", "new_password": "x" * 10})
+    assert r.status_code == 401
+    r = client.post("/api/v1/me/password", headers=h1,
+                    json={"current_password": "password123", "new_password": "a-better-pass"})
+    assert r.status_code == 200 and r.json()["sessions_revoked"] >= 1
+    assert client.get("/api/v1/me", headers=h1).status_code == 200  # the session that changed it survives
+    assert client.get("/api/v1/me", headers=h2).status_code == 401
+    login(client, "pw@example.com", "a-better-pass")

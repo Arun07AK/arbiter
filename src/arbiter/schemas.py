@@ -18,6 +18,11 @@ class Login(BaseModel):
     password: str
 
 
+class PasswordChange(BaseModel):
+    current_password: str
+    new_password: str
+
+
 class TokenCreate(BaseModel):
     label: str = "api"
 
