@@ -81,6 +81,9 @@ def leaderboard(ctx: Ctx, event: Event, method: str | None = None) -> dict:
 
             flags.append(Flag("duplicate", "warn", p.id, f"looks like a duplicate of {p.duplicate_of}; "
                               "exclude one before publishing"))
+    order = ["unreviewed", "close_call", "duplicate", "flat_judge", "outlier_judge", "under_reviewed",
+             "single_review_judge"]
+    flags.sort(key=lambda f: order.index(f.kind) if f.kind in order else len(order))
     return {"event_id": event.id, "method": method, "method_label": METHODS[method], "rows": rows,
             "judges": judges, "flags": [f.as_dict() for f in flags], "notes": res.notes,
             "prizes": award_prizes(event, rows), "observations": len(obs)}

@@ -184,7 +184,7 @@ document.addEventListener("DOMContentLoaded", function () {
   {% elif tally_error %}<div class="notice">Vote counts are hidden from everyone, organizers included, until voting closes. Closing early is recorded in the audit log.</div>
     {% if phase.voting_open %}<button class="ghost" data-action="POST /api/v1/events/{{ e.id }}/close" data-body='{"what":"voting"}' data-confirm="Close voting now?">Close voting now</button>{% endif %}
   {% else %}
-    <p class="small muted">Ranked by trusted votes (from accounts with no abuse flags). {{ tally.flagged_voters }} voter(s) flagged.</p>
+    <p class="small muted">Ranked by trusted votes: votes from alias accounts or accounts created after voting opened do not count. Shared networks are listed as context only, because venues share Wi-Fi. {{ tally.flagged_voters }} voter(s) not trusted.</p>
     <table class="small"><tr><th>Project</th><th class="num">Trusted</th><th class="num">All</th></tr>{% for r in tally.rows %}<tr><td>{{ r.title }}</td><td class="num"><b>{{ r.trusted_votes }}</b></td><td class="num">{{ r.votes }}</td></tr>{% endfor %}</table>
     {% if tally.flags %}<h3>Flags</h3><table class="small">{% for uid, reasons in tally.flags.items() %}<tr><td class="mono">{{ uid }}</td><td>{{ reasons|join('; ') }}</td></tr>{% endfor %}</table>{% endif %}
   {% endif %}

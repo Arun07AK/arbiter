@@ -78,7 +78,8 @@ event: fixed tokens and a shared password are for the checker and the demo only.
   audited.
 * Cheating: rate limits on login, signup, votes and comments; flags for accounts created after
   voting opened, email aliases (`a.b+x@gmail.com` = `ab@gmail.com`), and many voters sharing one
-  network. Flagged votes are shown, not silently dropped, and ranking uses trusted votes.
+  network (shown as context only, since venues share Wi-Fi). Flagged votes are shown, not silently
+  dropped, and ranking uses trusted votes.
 * Comments with duplicate suppression and organizer moderation.
 * CSRF: cookie authenticated POSTs must be same origin JSON.
 

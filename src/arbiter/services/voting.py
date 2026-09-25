@@ -21,6 +21,16 @@ from ..models import Comment, Event, Project, User, Vote
 from .common import Ctx, get_or_404, iso, phase
 
 SHARED_IP_THRESHOLD = 3
+NETWORK_NOTE = "shares a network with"
+
+
+def untrusted(reasons: list[str]) -> bool:
+    """Alias and late-account flags remove a vote from the trusted count.
+
+    A shared network on its own does not: at a hackathon venue everyone is
+    behind the same Wi-Fi, so it is shown to organizers as context only.
+    """
+    return any(not r.startswith(NETWORK_NOTE) for r in reasons)
 
 
 def _voting_open(ctx: Ctx, event: Event):
@@ -98,7 +108,7 @@ def vote_flags(ctx: Ctx, event: Event) -> dict[str, list[str]]:
     for ipv in ip_voters.values():
         if len(ipv) > SHARED_IP_THRESHOLD:
             for u in ipv:
-                flags[u].append(f"shares a network with {len(ipv) - 1} other voters")
+                flags[u].append(f"{NETWORK_NOTE} {len(ipv) - 1} other voters (context only)")
     canon = Counter(u.email_canonical for u in users.values())
     for uid, u in users.items():
         if canon[u.email_canonical] > 1:
@@ -114,7 +124,7 @@ def tally_rows(ctx: Ctx, event: Event) -> list[dict]:
     total, trusted = Counter(), Counter()
     for v in votes:
         total[v.project_id] += 1
-        if v.voter_id not in flags:
+        if not untrusted(flags.get(v.voter_id, [])):
             trusted[v.project_id] += 1
     titles = {p.id: p.title for p in ctx.db.execute(select(Project).where(Project.event_id == event.id)).scalars()}
     rows = [{"project_id": pid, "title": titles.get(pid, pid), "votes": n, "trusted_votes": trusted[pid]}
@@ -126,8 +136,10 @@ def tally_rows(ctx: Ctx, event: Event) -> list[dict]:
 def tally(ctx: Ctx, event: Event) -> dict:
     authz.require_tally_visible(ctx.db, ctx.user, event)
     flags = vote_flags(ctx, event)
-    out = {"event_id": event.id, "rows": tally_rows(ctx, event), "flagged_voters": len(flags),
-           "ranking_basis": "trusted_votes (votes from unflagged accounts); total shown for transparency"}
+    out = {"event_id": event.id, "rows": tally_rows(ctx, event),
+           "flagged_voters": sum(1 for r in flags.values() if untrusted(r)),
+           "ranking_basis": "trusted_votes (excludes alias accounts and accounts created after voting opened); "
+                            "total shown for transparency"}
     if authz.is_organizer(ctx.db, ctx.user, event.id):
         out["flags"] = flags
     return out

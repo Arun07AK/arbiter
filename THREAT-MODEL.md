@@ -62,7 +62,7 @@ Every mitigation marked "tested" has a test in `tests/` or a probe in `tools/ext
 | Judges vote in the ballot they judge | refused | tested |
 | Position bias (first listed gets more votes) | ballot shuffled per voter, stable on reload | tested |
 | Bandwagon effect | tallies hidden from everyone, organizers included, until voting closes; closing early is audited | tested |
-| Sock puppet accounts | signup rate limit per network; flags for accounts created after voting opened, email aliases (plus tags, Gmail dots), and many voters on one network; ranking uses votes from unflagged accounts, totals shown for transparency | tested |
+| Sock puppet accounts | signup rate limit per network; accounts created after voting opened and email aliases (plus tags, Gmail dots) are not counted in trusted votes; many voters on one network is shown as context only (a venue shares one Wi-Fi); totals shown for transparency | tested |
 | Cross site request forgery of votes | cookie authenticated POSTs must be same origin JSON; foreign `Origin` refused | tested |
 | Vote or comment floods | token bucket limits on votes and comments per user | tested |
 
