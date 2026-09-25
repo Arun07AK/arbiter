@@ -1,0 +1,24 @@
+Arbiter extended checks (unofficial; the official run.py has no T3/T4 checks)
+portal: http://localhost:8080
+
+T3  ballot shuffled per voter, stable ....... PASS   3 voters, 3 different orders of the same 41 projects, stable on reload: True
+T3  tally hidden until voting closes ........ PASS   organizer 403, anonymous 403 while voting is open
+T3  no votes for your own team .............. PASS   vote for own project prj_01: 403
+T3  judges of the event cannot vote ......... PASS   judge of this event voting: 403
+T3  one vote per project, withdrawable ...... PASS   new account 201, first vote 201, repeat 409, withdraw 200
+T3  anonymous users cannot vote ............. PASS   anonymous vote: 401
+T3  comments public, posting needs login .... PASS   public read 200, anonymous post 401
+T3  cross site vote forgery refused ......... PASS   cookie write from a foreign Origin: 403
+T3  login brute force rate limited .......... PASS   15 bad logins: 9 x 401 then 6 x 429
+T4  OpenAPI document served ................. PASS   64 documented paths
+T4  API tokens for scripts .................. PASS   mint 201, use 200 as organizer@arbiter.local
+T4  signed webhooks, organizer only ......... PASS   create 201 (HMAC secret returned: True), participant list 403, delete 200
+T4  public signing key published ............ PASS   ed25519:c2cc5fa8a7a3986d
+T4  forged judge record rejected ............ PASS   forged record reported invalid
+T4  embeddable gallery ...................... PASS   iframe page 200, script 200
+T4  bulk export, organizer only ............. PASS   organizer 200 (126 scores), participant 403
+T4  bulk import validated and guarded ....... PASS   participant 403, malformed bundle 422
+T4  CSV exports ............................. PASS   scores, projects, assignments, audit
+
+T3: 9/9 passed
+T4: 9/9 passed

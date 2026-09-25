@@ -201,3 +201,10 @@ def test_password_change_revokes_other_sessions(client):
     assert client.get("/api/v1/me", headers=h1).status_code == 200  # the session that changed it survives
     assert client.get("/api/v1/me", headers=h2).status_code == 401
     login(client, "pw@example.com", "a-better-pass")
+
+
+def test_closing_submissions_early_opens_judging_and_default_voting(client, app):
+    ev = make_event(client, app)
+    assert client.post(f"/api/v1/events/{ev['id']}/close", json={"what": "submissions"}, headers=ORG).status_code == 200
+    e = client.get(f"/api/v1/events/{ev['id']}").json()
+    assert e["phase"]["judging_open"] and e["phase"]["voting_open"] and not e["phase"]["submissions_open"]

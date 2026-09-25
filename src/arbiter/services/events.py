@@ -148,8 +148,11 @@ def close_now(ctx: Ctx, event: Event, what: str) -> Event:
     if what == "submissions":
         if now <= event.submissions_open:
             raise Conflict("submissions have not opened yet")
+        old_close = event.submissions_close
         event.submissions_close = min(event.submissions_close, now)
         event.judging_open = min(event.judging_open, now)
+        if event.voting_enabled and event.voting_open == old_close:  # voting was set to open at the deadline
+            event.voting_open = min(event.voting_open, now)
     elif what == "judging":
         event.judging_close = now
     elif what == "voting":
