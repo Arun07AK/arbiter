@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import secrets
 
 from fastapi import Request
 from fastapi.responses import HTMLResponse, JSONResponse
@@ -69,7 +70,7 @@ def install(app):
     app.add_middleware(SecurityHeadersMiddleware)
 
 
-CSP = ("default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
+CSP = ("default-src 'self'; script-src 'self' 'nonce-{nonce}'; style-src 'self' 'unsafe-inline'; "
        "img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; "
        "frame-ancestors 'none'")
 
@@ -82,14 +83,19 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """
 
     async def dispatch(self, request: Request, call_next):
+        # A fresh nonce per response: only <script nonce="..."> blocks we rendered can run, so an
+        # injected inline script or event handler attribute is refused by the browser.
+        nonce = secrets.token_urlsafe(16)
+        request.state.csp_nonce = nonce
         response = await call_next(request)
         h = response.headers
         h.setdefault("X-Content-Type-Options", "nosniff")
         h.setdefault("Referrer-Policy", "same-origin")
+        csp = CSP.format(nonce=nonce)
         if request.url.path.startswith("/embed/"):
-            h["Content-Security-Policy"] = CSP.replace("frame-ancestors 'none'", "frame-ancestors *")
+            h["Content-Security-Policy"] = csp.replace("frame-ancestors 'none'", "frame-ancestors *")
         else:
-            h.setdefault("Content-Security-Policy", CSP)
+            h.setdefault("Content-Security-Policy", csp)
             h.setdefault("X-Frame-Options", "DENY")
         return response
 

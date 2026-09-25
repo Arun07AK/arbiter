@@ -149,5 +149,16 @@
     document.querySelectorAll(".form-error").forEach(function (el) { el.setAttribute("aria-live", "polite"); });
   }
 
+  // Behaviour that used to live in inline handler attributes; the CSP now refuses those.
+  // Delegated, so it keeps working inside regions that live() re-renders.
+  document.addEventListener("change", function (ev) {
+    var el = ev.target;
+    if (el && el.matches && el.matches("select[data-autosubmit]") && el.form) el.form.submit();
+  });
+  document.addEventListener("click", function (ev) {
+    var el = ev.target && ev.target.closest ? ev.target.closest("[data-print]") : null;
+    if (el) { ev.preventDefault(); window.print(); }
+  });
+
   document.addEventListener("DOMContentLoaded", function () { localize(); live(); announce(); });
 })();

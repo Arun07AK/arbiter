@@ -87,3 +87,18 @@ def test_refused_request_log_only_shows_people_of_this_event(client):
     page = client.get(f"/events/{EV}/manage?tab=audit", headers=ORG).text
     assert "Jonas Vogel" in page
     assert "Snoop Outsider" not in page
+
+
+def test_csp_allows_only_our_nonced_inline_scripts(client):
+    import re
+    r = client.get(f"/events/{EV}/manage?tab=settings", headers=ORG)
+    csp = r.headers["content-security-policy"]
+    script_src = next(p for p in csp.split(";") if p.strip().startswith("script-src"))
+    assert "unsafe-inline" not in script_src
+    nonce = re.search(r"'nonce-([^']+)'", script_src).group(1)
+    tags = re.findall(r"<script(?![^>]*\bsrc=)[^>]*>", r.text)
+    assert tags and all(f'nonce="{nonce}"' in t for t in tags)
+    results = client.get(f"/events/{EV}/manage?tab=results", headers=ORG)
+    assert not re.search(r"\son[a-z]+=\"", r.text + results.text)  # no inline event handler attributes
+    again = results.headers["content-security-policy"]
+    assert again != csp  # fresh nonce per response

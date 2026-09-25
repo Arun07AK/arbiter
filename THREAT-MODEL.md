@@ -80,11 +80,11 @@ work: an allow list of voter emails).
 | Stolen session database | only SHA-256 hashes of session tokens are stored | by design |
 | Session theft by script | `HttpOnly`, `SameSite=Lax` cookie; `Secure` when `ARBITER_SECURE_COOKIES=1` (set it behind HTTPS) | by design |
 | Clickjacking organizer actions | `X-Frame-Options: DENY` and `frame-ancestors 'none'` everywhere except `/embed/*` | tested |
-| Cross site scripting via project text | Jinja autoescaping everywhere, no user HTML rendered, CSP limits sources to self | partial (see residual) |
+| Cross site scripting via project text | Jinja autoescaping everywhere, no user HTML rendered; CSP `script-src 'self' 'nonce-...'` with a fresh nonce per response, so an injected inline script or `on...=` handler does not run | tested |
 | Demo credentials in production | fixed tokens and the shared password exist only with `ARBITER_DEMO_SESSIONS=1`; the seed prints a warning to change the admin password | documented |
 
-Residual risk: the CSP still allows inline scripts, because a few pages carry small inline
-scripts. Moving them to static files and dropping `'unsafe-inline'` is on the list.
+Residual risk: `style-src` still allows inline styles (a few templates use `style=` attributes).
+Injected CSS can restyle a page but cannot run code; moving the styles into `app.css` is on the list.
 
 ### Results, records and audit
 

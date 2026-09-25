@@ -28,7 +28,7 @@
   <div class="form-error"></div>
   <button type="submit">Create event</button>
 </form>
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 window.eventTransform = function (b) { b.prizes = (b.prizes || []).map(function (n) { return { name: n }; }); return b; };
 document.addEventListener("DOMContentLoaded", function () { document.querySelector("form[data-api]").dataset.transform = "eventTransform"; });
 </script>

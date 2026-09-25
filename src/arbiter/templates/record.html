@@ -16,6 +16,6 @@
   <label>Payload</label><pre>{{ rec.payload_canonical }}</pre>
   <label>Signature (base64)</label><pre>{{ rec.signature }}</pre>
   <label>Public key (base64)</label><pre>{{ rec.public_key }}</pre>
-  <div class="row"><a class="btn ghost sm" href="/api/v1/records/{{ rec.id }}">Download as JSON</a><button class="ghost sm" onclick="window.print()">Print certificate</button></div>
+  <div class="row"><a class="btn ghost sm" href="/api/v1/records/{{ rec.id }}">Download as JSON</a><button class="ghost sm" data-print>Print certificate</button></div>
 </div>
 {% endblock %}

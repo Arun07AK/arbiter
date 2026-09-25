@@ -52,7 +52,7 @@
   </div>
   <div class="form-error"></div><button type="submit">Save settings</button>
 </form>
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 // datetime-local inputs on this form are UTC wall clock times
 window.utcTransform = function (b, form) {
   form.querySelectorAll('input[data-type=utc]').forEach(function (el) {
@@ -80,7 +80,7 @@ document.addEventListener("DOMContentLoaded", function () { document.querySelect
     <div class="form-error"></div>
   </form>
 </div>
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 window.rubricTransform = function (b) { var c = b.criteria || {}; b.criteria = Object.keys(c).sort(function (x, y) { return x - y; }).map(function (k) { return c[k]; }).filter(function (r) { return r.key; }); return b; };
 document.addEventListener("DOMContentLoaded", function () {
   var f = document.getElementById("rubric-form"); f.dataset.transform = "rubricTransform";
@@ -151,7 +151,7 @@ document.addEventListener("DOMContentLoaded", function () {
 {% elif tab == 'results' %}
 <div class="card row spread">
   <form method="get" class="row"><input type="hidden" name="tab" value="results"><label style="margin:0">Method</label>
-    <select name="method" onchange="this.form.submit()" style="width:auto">{% for k, v in METHODS.items() %}<option value="{{ k }}" {{ 'selected' if k==method }}>{{ v }}{{ ' (event default)' if k==e.normalization_method }}</option>{% endfor %}<option value="pairwise" {{ 'selected' if method=='pairwise' }}>Pairwise Bradley-Terry (judge comparisons)</option></select></form>
+    <select name="method" data-autosubmit style="width:auto">{% for k, v in METHODS.items() %}<option value="{{ k }}" {{ 'selected' if k==method }}>{{ v }}{{ ' (event default)' if k==e.normalization_method }}</option>{% endfor %}<option value="pairwise" {{ 'selected' if method=='pairwise' }}>Pairwise Bradley-Terry (judge comparisons)</option></select></form>
   <div class="row">
     <a class="btn ghost sm" href="/api/v1/events/{{ e.id }}/export/results.csv">Results CSV</a>
     {% if not e.results_published_at %}<button data-action="POST /api/v1/events/{{ e.id }}/publish" data-body='{"method":"{{ method }}"}' data-confirm="Publish results with '{{ method }}'? This freezes scores, writes a hashed snapshot and issues signed records." data-redirect="/events/{{ e.id }}/results">Publish results</button>
@@ -231,7 +231,7 @@ document.addEventListener("DOMContentLoaded", function () {
     <form id="import-form"><input type="file" accept=".json,application/json" id="import-file"><div class="form-error" id="import-err"></div><button type="submit">Import</button></form>
   </div>
 </div>
-<script>
+<script nonce="{{ request.state.csp_nonce }}">
 document.getElementById("import-form").addEventListener("submit", async function (ev) {
   ev.preventDefault();
   var f = document.getElementById("import-file").files[0], err = document.getElementById("import-err");
