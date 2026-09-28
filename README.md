@@ -24,7 +24,7 @@ so it works with the network off once the image is built.
 | Our T3/T4 probes | `acceptance-report-extended.txt`: 18/18 PASS |
 | Tests | `pytest`: 76 tests (lifecycle, authorization matrix, judging math, voting, audit, migrations, both checkers) |
 | Judging evidence | [docs/NORMALIZATION-PROOF.md](docs/NORMALIZATION-PROOF.md), reproducible with one command |
-| Demo video | DEMO_VIDEO_URL (5 minutes or less: create, submit, judge, publish) |
+| Demo video | [demo.mp4](https://github.com/Arun07AK/arbiter/releases/download/v1.0/demo.mp4) (3:21: create, submit, judge, publish; also on the [v1.0 release](https://github.com/Arun07AK/arbiter/releases/tag/v1.0)) |
 | Docs | [ARCHITECTURE.md](ARCHITECTURE.md), [DATA-MODEL.md](DATA-MODEL.md), [JUDGING.md](JUDGING.md), [THREAT-MODEL.md](THREAT-MODEL.md), [docs/openapi.json](docs/openapi.json) |
 
 ## Logins (demo mode)
