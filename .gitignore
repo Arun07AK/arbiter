@@ -1,10 +1,36 @@
+# Python
 __pycache__/
 *.pyc
 .venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+
+# Runtime data (SQLite, signing key, IP salt, uploads live here in dev)
 var/
 *.db
 *.db-wal
 *.db-shm
-.pytest_cache/
-.ruff_cache/
+*.sqlite
+
+# Secrets never belong in the repo
+.env
+.env.*
+*.pem
+*.key
+signing_key*
+ip_salt.txt
+
+# Media and demo build output
 demo/out/
+*.mp4
+*.webm
+
+# OS and editor junk
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
