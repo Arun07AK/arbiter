@@ -84,7 +84,8 @@ def record(
 def verify_chain(db: DB) -> tuple[bool, int | None]:
     """Return (ok, id_of_first_bad_row)."""
     prev = GENESIS
-    for e in db.execute(select(AuditEntry).order_by(AuditEntry.id)).scalars():
+    # Plain columns, not AuditEntry objects: this reads the whole log on every audit page view.
+    for e in db.execute(select(*AuditEntry.__table__.columns).order_by(AuditEntry.id)):
         if e.prev_hash != prev or compute_hash(prev, e) != e.hash:
             return False, e.id
         prev = e.hash
