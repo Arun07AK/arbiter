@@ -131,11 +131,10 @@ a restart does not re-import.
 
 ## Testing
 
-`pytest` runs 99 tests in about half a minute on a shared 4-core machine: a full lifecycle through
-the public API (create, teams, submit, deadline, invites, conflicts, assignment, scoring, progress,
-publish, signed records, tampering), the authorization matrix, judging math (normalization recovers
-planted bias, assignment optimality and constraints, Bradley-Terry), voting and abuse controls,
-audit tamper detection, import and export round trips, limits and the audit chain under simultaneous
-requests, query counts per page, migrations versus models, and both acceptance checkers against a
-live server. The session fixture seeds once and copies the database per test, so tests are isolated
-and fast.
+`pytest` runs 99 tests in about 20 seconds of processor time: a full lifecycle through the public
+API (create, teams, submit, deadline, invites, conflicts, assignment, scoring, progress, publish,
+signed records, tampering), the authorization matrix, judging math (normalization recovers planted
+bias, assignment optimality and constraints, Bradley-Terry), voting and abuse controls, audit tamper
+detection, import and export round trips, limits and the audit chain under simultaneous requests,
+query counts per page, migrations versus models, and both acceptance checkers against a live server.
+The session fixture seeds once and copies the database per test, so tests are isolated and fast.
