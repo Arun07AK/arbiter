@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 
 from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import audit
+from .db import holds_write_lock
 from .errors import AppError
 from .security import ip_hash
 from .services.accounts import user_for_token
@@ -40,6 +43,9 @@ def get_ctx(request: Request) -> Ctx:
                   webhooks=st.dispatcher, ip_hash=ip_hash(client_ip(request), st.ip_salt),
                   now_override=getattr(st, "now", None))
         ctx.user = user_for_token(db, token, ctx.now())
+        # Give the connection back until the endpoint runs. Holding it while queueing for a worker
+        # thread deadlocks a burst: every thread ends up waiting for a connection held in that queue.
+        db.commit()
         request.state.user_id = ctx.user.id if ctx.user else None
         request.state.ctx = ctx
     return request.state.ctx
@@ -120,8 +126,9 @@ class TransactionMiddleware(BaseHTTPMiddleware):
                 host = request.headers.get("host", "")
                 bad_type = request.method == "POST" and not ctype.startswith("application/json")
                 if bad_type or (origin and origin.split("://", 1)[-1] != host):
-                    return JSONResponse({"error": {"code": "csrf", "message": "cookie authenticated writes must be "
-                                                   "same origin JSON requests"}}, status_code=403)
+                    message = "cookie authenticated writes must be same origin JSON requests"
+                    await run_in_threadpool(self._audit_cross_site, request, message)
+                    return JSONResponse({"error": {"code": "csrf", "message": message}}, status_code=403)
         try:
             response = await call_next(request)
         except Exception:
@@ -129,14 +136,21 @@ class TransactionMiddleware(BaseHTTPMiddleware):
             raise
         ok = response.status_code < 400
         try:
+            # Never wait for the write lock on the event loop: the request that holds the lock commits
+            # there, so both would hang. A change not written yet is written in a thread first, and
+            # not one of the endpoint threads: those may all be waiting for the connection held here.
+            ctx = getattr(request.state, "ctx", None)
+            if ok and ctx and (ctx.db.new or ctx.db.dirty or ctx.db.deleted) and not holds_write_lock(ctx.db):
+                await asyncio.to_thread(ctx.db.flush)
             self._close(request, ok=ok)
         except Exception:  # commit failed: report it instead of pretending success
             log.exception("commit failed")
+            self._close(request, ok=False)
             return JSONResponse({"error": {"code": "commit_failed", "message": "could not save, try again"}},
                                 status_code=500)
         denied = getattr(request.state, "denied", None)
         if denied is not None:
-            self._audit_denied(request, denied)
+            await run_in_threadpool(self._audit_denied, request, denied)
         return response
 
     def _close(self, request: Request, ok: bool):
@@ -154,6 +168,11 @@ class TransactionMiddleware(BaseHTTPMiddleware):
                 ctx.db.rollback()
         finally:
             ctx.db.close()
+
+    def _audit_cross_site(self, request: Request, message: str):
+        get_ctx(request)  # refused before any endpoint ran, so nobody has looked up who is signed in yet
+        self._close(request, ok=False)
+        self._audit_denied(request, message)
 
     def _audit_denied(self, request: Request, message: str):
         """403s are security events: record who tried what, in its own transaction."""

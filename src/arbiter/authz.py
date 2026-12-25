@@ -1,9 +1,10 @@
-"""Every authorization decision in Arbiter lives in this file.
+"""The role checks of Arbiter live in this file.
 
 Routes never compare roles themselves; they call one of these functions,
 which raise ``NotAuthenticated`` (401) or ``Forbidden`` (403). That keeps
 the policy reviewable in one sitting and lets tests/test_authz.py walk a
-full role by endpoint matrix against it.
+full role by endpoint matrix against it. Whose scores a person may read spans
+several events, so that one rule is in ``services.judging.read_judge_scores``.
 """
 
 from __future__ import annotations
@@ -13,7 +14,6 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DB
 
-from .db import utcnow
 from .errors import Forbidden, NotAuthenticated
 from .models import Conflict, Event, EventRole, Project, TeamMember, User
 
@@ -83,22 +83,6 @@ def require_any_judge(db: DB, user: User | None) -> User:
     return user
 
 
-def can_read_judge_scores(db: DB, viewer: User | None, judge_id: str, event_id: str | None) -> bool:
-    """A judge may read their own scores. Organizers of the event may read anyone's.
-
-    This is the check the acceptance suite probes as ``peer_scores``.
-    """
-    if viewer is None:
-        return False
-    if viewer.id == judge_id:
-        return True
-    if viewer.is_admin:
-        return True
-    if event_id is None:
-        return False
-    return is_organizer(db, viewer, event_id)
-
-
 def team_of(db: DB, user: User | None, event_id: str) -> str | None:
     if user is None:
         return None
@@ -146,12 +130,11 @@ def results_visible(db: DB, viewer: User | None, event: Event) -> bool:
     return is_organizer(db, viewer, event.id)
 
 
-def voting_closed(event: Event, now: datetime | None = None) -> bool:
-    now = now or utcnow()
+def voting_closed(event: Event, now: datetime) -> bool:
     return event.voting_close is not None and now >= event.voting_close
 
 
-def require_tally_visible(db: DB, viewer: User | None, event: Event) -> None:
+def require_tally_visible(event: Event, now: datetime) -> None:
     """Vote tallies are hidden from everyone, organizers included, until voting closes.
 
     Organizers can close voting early, and that action is audited, so the
@@ -159,5 +142,5 @@ def require_tally_visible(db: DB, viewer: User | None, event: Event) -> None:
     """
     if not event.voting_enabled:
         raise Forbidden("community voting is not enabled for this event")
-    if not voting_closed(event):
+    if not voting_closed(event, now):
         raise Forbidden("vote counts are hidden until voting closes", code="results_hidden")

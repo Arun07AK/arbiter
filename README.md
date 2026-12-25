@@ -22,7 +22,7 @@ so it works with the network off once the image is built.
 |---|---|
 | Official checker | `acceptance-report.txt`: 7/7 PASS, `verified T1 T2` (run.py has no T3/T4 checks, see below) |
 | Our T3/T4 probes | `acceptance-report-extended.txt`: 18/18 PASS |
-| Tests | `pytest`: 76 tests (lifecycle, authorization matrix, judging math, voting, audit, migrations, both checkers) |
+| Tests | `pytest`: 99 tests (lifecycle, authorization matrix, judging math, voting, audit, simultaneous requests, migrations, both checkers) |
 | Judging evidence | [docs/NORMALIZATION-PROOF.md](docs/NORMALIZATION-PROOF.md), reproducible with one command |
 | Demo video | [demo.mp4](https://github.com/Arun07AK/arbiter/releases/download/v1.0/demo.mp4) (3:21: create, submit, judge, publish; also on the [v1.0 release](https://github.com/Arun07AK/arbiter/releases/tag/v1.0)) |
 | Docs | [ARCHITECTURE.md](ARCHITECTURE.md), [DATA-MODEL.md](DATA-MODEL.md), [JUDGING.md](JUDGING.md), [THREAT-MODEL.md](THREAT-MODEL.md), [docs/openapi.json](docs/openapi.json) |
@@ -63,7 +63,7 @@ event: fixed tokens and a shared password are for the checker and the demo only.
   expertise is preferred, load is spread evenly, reruns only top up. Manual assignment too.
 * Weighted rubric (criteria, weights, scale per criterion). Keys lock once scores exist; weights
   stay editable and the change is audited.
-* Judge isolation is enforced in one policy function (`authz.can_read_judge_scores`): a judge
+* Judge isolation is enforced in one function (`services.judging.read_judge_scores`): a judge
   asking for another judge's scores gets 403 from the API, not a hidden button.
 * Live organizer progress view (per judge and per project, refreshes every 4 s).
 * Normalization: five methods side by side, default is a ridge regularised judge offset model.
@@ -120,7 +120,7 @@ demo instance.
 python -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 PYTHONPATH=src ARBITER_DEMO_SESSIONS=1 python -m arbiter      # http://localhost:8080
-pytest                                                         # 76 tests
+pytest                                                         # 99 tests
 ruff check .
 python tools/normalization_proof.py                            # regenerates docs/NORMALIZATION-PROOF.md
 python tools/export_openapi.py                                 # regenerates docs/openapi.json

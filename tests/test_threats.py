@@ -1,6 +1,10 @@
 """Tests for mitigations claimed in THREAT-MODEL.md that other files do not already cover."""
 
-from conftest import JUDGE_A, JUDGE_B, ORG, PARTICIPANT, at, signup
+import os
+import subprocess
+import sys
+
+from conftest import JUDGE_A, JUDGE_B, ORG, PARTICIPANT, ROOT, at, signup
 
 from arbiter.services.voting import SHARED_IP_THRESHOLD
 
@@ -17,6 +21,15 @@ def test_conflict_recuses_existing_assignment_and_blocks_scoring(client):
     assert r.status_code in (403, 409)
     ids = {q["assignment_id"] for q in client.get(f"/api/v1/events/{EV}/my-assignments", headers=JUDGE_A).json()}
     assert mine["assignment_id"] not in ids
+
+
+def test_judge_who_is_on_a_team_cannot_be_given_its_project(client):
+    judge = client.post(f"/api/v1/events/{EV}/roles", json={"email": "priya1@example.org", "role": "judge"},
+                        headers=ORG).json()["user_id"]
+    by_team = {p["team"]["id"]: p["id"] for p in client.get(f"/api/v1/projects?event={EV}").json()["items"]}
+    codes = [client.post(f"/api/v1/events/{EV}/assignments", json={"judge_id": judge, "project_id": by_team[team]},
+                         headers=ORG).status_code for team in ("tm_01", "tm_02")]  # Priya captains tm_01
+    assert codes == [409, 201]
 
 
 def test_team_invite_rotation_kills_the_old_link(client, app):
@@ -60,6 +73,14 @@ def test_many_voters_on_one_network_are_flagged(client, app):
     t = client.get(f"/api/v1/events/{EV}/tally", headers=ORG).json()
     assert t["flagged_voters"] >= n
     assert any("shares a network" in reason for reasons in t["flags"].values() for reason in reasons)
+
+
+def test_real_password_hashes_use_240_000_rounds():
+    """Asks a fresh interpreter, because conftest.py lowers the rounds for the test process."""
+    code = "from arbiter.services import accounts; print(accounts._DUMMY_HASH, accounts.hash_password('x'))"
+    out = subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+                         capture_output=True, text=True, check=True).stdout.split()
+    assert [h.split("$")[:2] for h in out] == [["pbkdf2_sha256", "240000"]] * 2
 
 
 def test_login_timing_does_not_skip_hashing_for_unknown_emails(client, monkeypatch):

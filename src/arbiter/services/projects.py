@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 from sqlalchemy import func, or_, select
+from sqlalchemy.orm import joinedload
 
 from .. import authz
+from ..db import lock_for_write
 from ..errors import Conflict, DeadlinePassed, Forbidden, Invalid, NotFound
 from ..judging.integrity import ProjectLite, find_duplicates
-from ..models import Event, Project, Team, Track
+from ..models import Event, Project, Team, TeamMember, Track
 from .common import Ctx, get_or_404, iso
 
 FIELDS = ("title", "summary", "description", "repo_url", "demo_url", "track_id")
@@ -71,6 +73,7 @@ def create_project(ctx: Ctx, data: dict) -> Project:
     enforce_deadline(ctx, event)
     if team is None or not authz.is_team_member(ctx.db, user, team.id):
         raise Forbidden("join or create a team for this event before submitting")
+    lock_for_write(ctx.db)  # check and create as one step, or simultaneous requests create two projects
     active = ctx.db.execute(
         select(Project.id).where(Project.team_id == team.id, Project.status != "withdrawn")
     ).first()
@@ -182,7 +185,7 @@ def project_dict(ctx: Ctx, p: Project, include_private: bool = False) -> dict:
 
 
 def gallery(ctx: Ctx, event_id: str | None = None, q: str = "", track: str = "", page: int = 1,
-            per_page: int = 60, sort: str = "title") -> tuple[list[Project], int]:
+            per_page: int = 60, sort: str = "title", with_members: bool = False) -> tuple[list[Project], int]:
     stmt = select(Project).join(Event, Event.id == Project.event_id).where(
         Project.status == "submitted", Event.is_public.is_(True)
     )
@@ -199,7 +202,11 @@ def gallery(ctx: Ctx, event_id: str | None = None, q: str = "", track: str = "",
     order = {"title": Project.title, "newest": Project.submitted_at.desc(), "oldest": Project.submitted_at}.get(
         sort, Project.title)
     per_page = max(1, min(per_page, 200))
-    rows = ctx.db.execute(stmt.order_by(order, Project.id).offset((max(page, 1) - 1) * per_page).limit(per_page)).scalars().all()
+    team = joinedload(Project.team)
+    if with_members:
+        team = team.selectinload(Team.members).joinedload(TeamMember.user)
+    rows = ctx.db.execute(stmt.order_by(order, Project.id).offset((max(page, 1) - 1) * per_page).limit(per_page)
+                          .options(team, joinedload(Project.track))).scalars().all()
     return rows, total
 
 

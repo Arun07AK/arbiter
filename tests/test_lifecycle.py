@@ -190,6 +190,12 @@ def test_login_logout_and_sessions(client):
     assert client.get("/api/v1/me", headers=h).status_code == 401
 
 
+def test_account_page_has_a_plain_title_and_one_password_form(client):
+    page = client.get("/me", headers=ORG).text
+    assert "<title>My hackathons · Arbiter</title>" in page
+    assert page.count('id="pw-cur"') == 1
+
+
 def test_password_change_revokes_other_sessions(client):
     h1 = signup(client, "pw@example.com", password="password123")
     h2 = login(client, "pw@example.com", "password123")
@@ -208,3 +214,10 @@ def test_closing_submissions_early_opens_judging_and_default_voting(client, app)
     assert client.post(f"/api/v1/events/{ev['id']}/close", json={"what": "submissions"}, headers=ORG).status_code == 200
     e = client.get(f"/api/v1/events/{ev['id']}").json()
     assert e["phase"]["judging_open"] and e["phase"]["voting_open"] and not e["phase"]["submissions_open"]
+
+
+def test_empty_event_settings_are_refused_with_a_reason(client):
+    for field in ("max_team_size", "votes_per_voter", "tagline", "is_public"):
+        r = client.patch("/api/v1/events/evt_01", json={field: None}, headers=ORG)
+        assert r.status_code == 422 and field in r.json()["error"]["message"], (field, r.text)
+    assert client.patch("/api/v1/events/evt_01", json={"judging_close": None}, headers=ORG).status_code == 200

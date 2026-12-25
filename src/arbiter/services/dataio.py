@@ -15,6 +15,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload, selectinload
 
 from .. import audit as audit_mod
 from .. import authz
@@ -23,10 +24,12 @@ from ..judging.scoring import composite
 from ..models import (
     Assignment,
     Comment,
+    Conflict,
     Criterion,
     Event,
     EventRole,
     JudgeTrack,
+    Prize,
     Project,
     Score,
     ScoreItem,
@@ -91,7 +94,8 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
         voting_close=parse_dt(ev.get("voting_close"), "voting_close"),
         votes_per_voter=int(ev.get("votes_per_voter", 3)), max_team_size=int(ev.get("max_team_size", 4)),
         reviews_per_project=int(ev.get("reviews_per_project", 3)), judging_mode=ev.get("judging_mode", "both"),
-        normalization_method=ev.get("normalization_method", "offset"), is_public=True, created_at=ctx.now(),
+        normalization_method=ev.get("normalization_method", "offset"),
+        is_public=bool(ev.get("is_public", True)), created_at=ctx.now(),
         created_by=organizer.id if organizer else None,
     )
     base = slugify(ev.get("slug") or event.name)
@@ -110,6 +114,11 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
                    description=t.get("description", ""), position=i)
         ctx.db.add(tr)
         track_map[t.get("id")] = tr.id
+    for i, p in enumerate(data.get("prizes") or []):
+        p = {"name": p} if isinstance(p, str) else p  # a plain name is fine, as when creating an event
+        if p.get("name"):
+            ctx.db.add(Prize(event_id=event.id, name=p["name"], value=p.get("value") or "",
+                             track_id=track_map.get(p.get("track")), position=i))
 
     crit_keys: list[str] = []
     for s in data.get("scores", []):
@@ -160,6 +169,12 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
             ctx.db.add(TeamMember(team_id=team.id, user_id=u.id, event_id=event.id, is_captain=(i == 0),
                                   joined_at=ctx.now()))
             grant_role(ctx, event, u, "participant")
+    for c in data.get("conflicts") or []:
+        jid, tid = judge_map.get(c.get("judge")), team_map.get(c.get("team"))
+        if not jid or not tid:
+            raise Invalid(f"conflict references unknown judge or team: {c.get('judge')} / {c.get('team')}")
+        ctx.db.add(Conflict(event_id=event.id, judge_id=jid, team_id=tid, reason=c.get("reason") or "",
+                            source=c.get("source", "declared"), created_at=ctx.now()))
     ctx.db.flush()
 
     project_map = {}
@@ -176,12 +191,14 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
         project_map[p.get("id")] = pr.id
     ctx.db.flush()
 
+    # A score by a judge who later declared a conflict is kept for the record but must not count.
+    recused = {(a["judge"], a["project"]) for a in data.get("assignments", []) if a.get("status") == "recused"}
     for s in data.get("scores", []):
         jid, pid = judge_map.get(s["judge"]), project_map.get(s["project"])
         if not jid or not pid:
             raise Invalid(f"score references unknown judge or project: {s['judge']} / {s['project']}")
-        a = Assignment(event_id=event.id, judge_id=jid, project_id=pid, batch=0, source="import", status="done",
-                       created_at=ctx.now())
+        a = Assignment(event_id=event.id, judge_id=jid, project_id=pid, batch=0, source="import",
+                       status="recused" if (s["judge"], s["project"]) in recused else "done", created_at=ctx.now())
         ctx.db.add(a)
         ctx.db.flush()
         at = parse_dt(s.get("submitted_at"), "score.submitted_at") or ctx.now()
@@ -191,7 +208,7 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
         ctx.db.flush()
         for k, v in s.get("criteria", {}).items():
             ctx.db.add(ScoreItem(score_id=sc.id, criterion_id=crit_by_key[k].id, value=int(v)))
-    for a in data.get("assignments", []):  # pending assignments from an export
+    for a in data.get("assignments", []):  # pending and recused assignments from an export
         jid, pid = judge_map.get(a["judge"]), project_map.get(a["project"])
         if jid and pid and not ctx.db.execute(select(Assignment.id).where(Assignment.judge_id == jid,
                                                                           Assignment.project_id == pid)).first():
@@ -213,14 +230,17 @@ def export_bundle(ctx: Ctx, event: Event) -> dict:
     jt = defaultdict(list)
     for r in db.execute(select(JudgeTrack).where(JudgeTrack.event_id == event.id)).scalars():
         jt[r.user_id].append(r.track_id)
-    teams = db.execute(select(Team).where(Team.event_id == event.id).order_by(Team.id)).scalars().all()
+    teams = db.execute(select(Team).where(Team.event_id == event.id).order_by(Team.id).options(
+        selectinload(Team.members).joinedload(TeamMember.user))).scalars().all()
     projects = db.execute(select(Project).where(Project.event_id == event.id).order_by(Project.id)).scalars().all()
-    scores = db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)).scalars().all()
+    scores = db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)
+                        .options(selectinload(Score.items))).scalars().all()
+    conflicts = db.execute(select(Conflict).where(Conflict.event_id == event.id).order_by(Conflict.id)).scalars().all()
     pending = db.execute(select(Assignment).where(Assignment.event_id == event.id, Assignment.status != "done")).scalars().all()
     return {
         "format": FORMAT, "exported_at": iso(ctx.now()), "audit_head": audit_mod.head_hash(db),
         "event": {"id": event.id, "name": event.name, "slug": event.slug, "tagline": event.tagline,
-                  "description": event.description, "submissions_open": iso(event.submissions_open),
+                  "description": event.description, "is_public": event.is_public, "submissions_open": iso(event.submissions_open),
                   "submissions_close": iso(event.submissions_close), "judging_open": iso(event.judging_open),
                   "judging_close": iso(event.judging_close), "voting_enabled": event.voting_enabled,
                   "voting_open": iso(event.voting_open), "voting_close": iso(event.voting_close),
@@ -233,6 +253,7 @@ def export_bundle(ctx: Ctx, event: Event) -> dict:
                     "min_score": c.min_score, "max_score": c.max_score} for c in event.criteria],
         "judges": [{"id": j.id, "name": j.name, "email": j.email, "tracks": jt[j.id]} for j in judges],
         "teams": [{"id": t.id, "name": t.name, "members": [m.user.email for m in t.members]} for t in teams],
+        "conflicts": [{"judge": c.judge_id, "team": c.team_id, "reason": c.reason, "source": c.source} for c in conflicts],
         "projects": [{"id": p.id, "team": p.team_id, "track": p.track_id, "title": p.title, "summary": p.summary,
                       "description": p.description, "repo_url": p.repo_url, "demo_url": p.demo_url,
                       "status": p.status, "submitted_at": iso(p.submitted_at), "excluded": p.excluded,
@@ -271,14 +292,16 @@ def csv_export(ctx: Ctx, event: Event, kind: str) -> str:
         crit = event.criteria
         rub = rubric(event)
         rows = []
-        for s in db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)).scalars():
+        for s in db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)
+                            .options(selectinload(Score.items))).scalars():
             vals = {i.criterion.key: i.value for i in s.items}
             comp = composite(vals, rub)
             rows.append([s.project_id, s.judge_id, *[vals.get(c.key) for c in crit],
                          round(comp, 4) if comp is not None else None, s.comment, iso(s.submitted_at)])
         return _csv(["project_id", "judge_id", *[c.key for c in crit], "composite", "comment", "submitted_at"], rows)
     if kind == "projects":
-        rows = db.execute(select(Project).where(Project.event_id == event.id).order_by(Project.id)).scalars()
+        rows = db.execute(select(Project).where(Project.event_id == event.id).order_by(Project.id)
+                          .options(joinedload(Project.team), joinedload(Project.track))).scalars()
         return _csv(["project_id", "title", "team", "track", "status", "submitted_at", "repo_url", "duplicate_of",
                      "excluded"], ([p.id, p.title, p.team.name, p.track.name if p.track else None, p.status,
                                     iso(p.submitted_at), p.repo_url, p.duplicate_of, p.excluded] for p in rows))
@@ -302,7 +325,8 @@ def csv_export(ctx: Ctx, event: Event, kind: str) -> str:
                     ([r["project_id"], r["title"], r["votes"], r["trusted_votes"]] for r in t["rows"]))
     if kind == "comments":
         rows = db.execute(select(Comment).join(Project, Project.id == Comment.project_id)
-                          .where(Project.event_id == event.id).order_by(Comment.created_at)).scalars()
+                          .where(Project.event_id == event.id).order_by(Comment.created_at)
+                          .options(joinedload(Comment.user))).scalars()
         return _csv(["comment_id", "project_id", "author", "created_at", "hidden", "body"],
                     ([c.id, c.project_id, c.user.name, iso(c.created_at), c.hidden, c.body] for c in rows))
     raise Invalid("unknown export; use results, scores, projects, assignments, audit, votes or comments")

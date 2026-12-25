@@ -40,35 +40,35 @@ def bradley_terry(
     iterations: int = 2000,
     tol: float = 1e-9,
 ) -> dict[str, float]:
-    items = list(items)
-    idx = set(items)
-    w = defaultdict(float)  # total wins per item
-    n = defaultdict(float)  # games between unordered pair
+    items = list(dict.fromkeys(items))
+    at = {item: k for k, item in enumerate(items)}
+    w = [0.0] * len(items)  # total wins per item
+    n: dict[tuple[int, int], float] = defaultdict(float)  # games between unordered pair
     for (a, b), c in wins.items():
-        if a not in idx or b not in idx or a == b:
+        if a not in at or b not in at or a == b:
             continue
-        w[a] += c
-        key = (a, b) if a < b else (b, a)
-        n[key] += c
-    opponents: dict[str, list[tuple[str, float]]] = defaultdict(list)
-    for (a, b), c in n.items():
-        opponents[a].append((b, c))
-        opponents[b].append((a, c))
-    s = {i: 1.0 for i in items}
+        w[at[a]] += c
+        n[(at[a], at[b]) if a < b else (at[b], at[a])] += c
+    pairs = [(a, b, c) for (a, b), c in n.items()]
+    pairs_of: list[list[int]] = [[] for _ in items]  # positions in `pairs`
+    for k, (a, b, _) in enumerate(pairs):
+        pairs_of[a].append(k)
+        pairs_of[b].append(k)
+    s = [1.0] * len(items)
     for _ in range(iterations):
-        new = {}
-        for i in items:
-            num = w[i] + prior
-            den = sum(c / (s[i] + s[j]) for j, c in opponents[i]) + 2 * prior / (s[i] + 1.0)
-            new[i] = num / den if den > 0 else s[i]
+        term = [c / (s[a] + s[b]) for a, b, c in pairs]  # each pair counts for both of its items
+        new = []
+        for i, si in enumerate(s):
+            den = sum([term[k] for k in pairs_of[i]]) + 2 * prior / (si + 1.0)
+            new.append((w[i] + prior) / den if den > 0 else si)
         # fix the scale: geometric mean 1
-        g = math.exp(sum(math.log(v) for v in new.values()) / len(new)) if new else 1.0
-        new = {i: v / g for i, v in new.items()}
-        delta = max((abs(math.log(new[i]) - math.log(s[i])) for i in items), default=0.0)
+        g = math.exp(sum(math.log(v) for v in new) / len(new)) if new else 1.0
+        new = [v / g for v in new]
+        delta = max((abs(math.log(v) - math.log(old)) for v, old in zip(new, s, strict=True)), default=0.0)
         s = new
         if delta < tol:
             break
-    return s
+    return dict(zip(items, s, strict=True))
 
 
 def win_probability(s: Mapping[str, float], a: str, b: str) -> float:

@@ -43,10 +43,11 @@ server.
    the system is the real one.
 2. **Services own the business rules** (deadlines, team size, one team per person, rubric locking,
    vote budgets, publishing). Every write records an audit entry through `ctx.audit(...)`.
-3. **`authz.py` owns every authorization decision.** Services call `require_organizer`,
-   `can_read_judge_scores`, `results_visible` and friends, which raise 401 or 403. Keeping policy in
-   one short file is what makes judge isolation reviewable, and `tests/test_authz.py` walks a role by
-   endpoint matrix against it.
+3. **`authz.py` owns the role checks.** Services call `require_organizer`, `require_judge`,
+   `require_admin` and friends, which raise 401 or 403. Whose scores a person may read depends on
+   every event they organize, so that one rule is in `services/judging.py`, in `read_judge_scores`.
+   Keeping policy in one short file and one function is what makes judge isolation reviewable, and
+   `tests/test_authz.py` walks a role by endpoint matrix against it.
 4. **`judging/` is pure.** Scoring, normalization, Bradley-Terry, assignment and integrity checks
    take plain dataclasses and return plain dataclasses. No database, no clock, no randomness
    without a seed. That is why the normalization proof can run the production code on thousands of
@@ -130,10 +131,10 @@ a restart does not re-import.
 
 ## Testing
 
-`pytest` runs 76 tests in about 13 seconds: a full lifecycle through the public API (create,
-teams, submit, deadline, invites, conflicts, assignment, scoring, progress, publish, signed records,
-tampering), the authorization matrix, judging math (normalization recovers planted bias, assignment
-optimality and constraints, Bradley-Terry), voting and abuse controls, audit tamper detection,
-import and export round trips, migrations versus models, and both acceptance checkers against a
-live server. The session fixture seeds once and copies the database per test, so tests are isolated
-and fast.
+`pytest` runs 99 tests in about 20 seconds of processor time: a full lifecycle through the public
+API (create, teams, submit, deadline, invites, conflicts, assignment, scoring, progress, publish,
+signed records, tampering), the authorization matrix, judging math (normalization recovers planted
+bias, assignment optimality and constraints, Bradley-Terry), voting and abuse controls, audit tamper
+detection, import and export round trips, limits and the audit chain under simultaneous requests,
+query counts per page, migrations versus models, and both acceptance checkers against a live server.
+The session fixture seeds once and copies the database per test, so tests are isolated and fast.

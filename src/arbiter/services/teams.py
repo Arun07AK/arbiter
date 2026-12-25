@@ -7,6 +7,7 @@ import secrets
 from sqlalchemy import func, select
 
 from .. import authz
+from ..db import lock_for_write
 from ..errors import Conflict, DeadlinePassed, Forbidden, Invalid, NotFound
 from ..models import Event, Team, TeamMember, User
 from .common import Ctx, iso, user_public
@@ -50,6 +51,7 @@ def join_team(ctx: Ctx, code: str) -> Team:
     team = team_by_code(ctx, code)
     event = ctx.db.get(Event, team.event_id)
     _teams_open(ctx, event)
+    lock_for_write(ctx.db)  # check the size and join as one step, or simultaneous joins overfill the team
     if authz.is_team_member(ctx.db, user, team.id):
         return team
     if authz.team_of(ctx.db, user, event.id):

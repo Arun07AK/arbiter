@@ -6,7 +6,7 @@ from datetime import UTC, datetime
 
 from sqlalchemy import DateTime, create_engine, event
 from sqlalchemy.engine import Engine
-from sqlalchemy.orm import DeclarativeBase, sessionmaker
+from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from sqlalchemy.types import TypeDecorator
 
 
@@ -58,6 +58,22 @@ def make_engine(url: str) -> Engine:
             cur.close()
 
     return engine
+
+
+def holds_write_lock(db: Session) -> bool:
+    """True once this session has written something (or on a database without a global write lock)."""
+    conn = db.connection()
+    return conn.dialect.name != "sqlite" or conn.connection.driver_connection.in_transaction
+
+
+def lock_for_write(db: Session) -> None:
+    """Take SQLite's write lock now instead of at the first INSERT, UPDATE or DELETE.
+
+    Anything that reads a value and then writes based on it must hold the
+    lock before the read, or two requests can both act on the same old value.
+    """
+    if not holds_write_lock(db):
+        db.connection().exec_driver_sql("BEGIN IMMEDIATE")
 
 
 def make_sessionmaker(engine: Engine) -> sessionmaker:

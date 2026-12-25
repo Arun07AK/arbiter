@@ -9,6 +9,12 @@ from fastapi.testclient import TestClient
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from arbiter import security  # noqa: E402
+
+# Real password hashing is slow on purpose and took a third of the suite's time. This lowers the
+# default in the test process only; the app has no setting for it. test_threats.py checks the real value.
+security.hash_password.__defaults__ = (1_000,)
+
 from arbiter.config import Settings  # noqa: E402
 from arbiter.main import create_app  # noqa: E402
 

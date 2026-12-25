@@ -103,6 +103,21 @@ def test_denied_requests_are_audited(client):
     assert denied and "Jonas Vogel" in denied[0]["actor"] and "judge=jdg_24" in denied[0]["detail"]
 
 
+def test_cross_site_refusals_are_audited_with_the_signed_in_person(client):
+    ev = f"/api/v1/events/{EV}"
+    before = client.get("/api/v1/audit?limit=1", headers=ADMIN).json()["entries"][0]["id"]
+    assert client.post(f"{ev}/publish", json={}, headers={**ORG, "Origin": "https://evil.example"}).status_code == 403
+    assert client.post(f"{ev}/publish", data={"x": "1"}, headers={"Cookie": "session=unknown"}).status_code == 403
+    entries = client.get("/api/v1/audit?limit=5", headers=ADMIN).json()["entries"]
+    known, unknown = [e for e in reversed(entries) if e["id"] > before]
+    for e in (known, unknown):
+        assert e["action"] == "access.denied" and "same origin" in e["detail"] and '"method": "POST"' in e["detail"]
+        assert e["target_id"] == f"{ev}/publish"
+    assert known["actor"].startswith("Omar Organizer") and unknown["actor"] == "system"
+    # organizers see it with the other refused requests of the event
+    assert "same origin" in client.get(f"/events/{EV}/manage?tab=audit", headers=ORG).text
+
+
 def test_new_user_cannot_create_events_or_manage(client):
     h = signup(client, "newbie@example.com")
     assert client.post("/api/v1/events", json={"name": "Mine"}, headers=h).status_code == 403

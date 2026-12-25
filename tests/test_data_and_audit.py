@@ -5,7 +5,7 @@ import sqlite3
 
 from alembic.autogenerate import compare_metadata
 from alembic.migration import MigrationContext
-from conftest import ADMIN, FIXTURES, ORG
+from conftest import ADMIN, FIXTURES, JUDGE_A, ORG
 
 from arbiter import audit
 from arbiter.db import Base
@@ -35,6 +35,44 @@ def test_export_import_round_trip_preserves_results(client):
     # exact ties are broken by project id, and imported projects get fresh ids, so compare as multisets
     assert sorted((r["title"], r["score"]) for r in a) == sorted((r["title"], r["score"]) for r in b)
     assert [r["score"] for r in a] == [r["score"] for r in b]
+
+
+def test_private_event_stays_private_after_export_and_import(client):
+    client.patch(f"/api/v1/events/{EV}", json={"is_public": False}, headers=ORG)
+    bundle = client.get(f"/api/v1/events/{EV}/export.json", headers=ORG).json()
+    copy = client.post("/api/v1/import", json=bundle, headers=ORG).json()
+    assert client.get(f"/api/v1/events/{copy['id']}").status_code == 404
+    assert client.get(f"/api/v1/projects?event={copy['id']}").json()["total"] == 0
+
+
+def test_conflicts_recusals_and_prizes_survive_export_and_import(client):
+    ev = f"/api/v1/events/{EV}"
+    scored = client.get("/api/v1/judge/scores", headers=JUDGE_A).json()["scores"][0]["project"]
+    team = client.get(f"/api/v1/projects/{scored}", headers=ORG).json()["team"]["id"]
+    client.post(f"{ev}/conflicts", json={"team_id": team, "reason": "former colleague"}, headers=JUDGE_A)
+
+    def state(event_id):
+        """What an organizer sees, by name, because the copy has its own ids."""
+        url = f"/api/v1/events/{event_id}"
+        e = client.get(url, headers=ORG).json()
+        tracks = {t["id"]: t["name"] for t in e["tracks"]}
+        board = client.get(f"{url}/leaderboard?method=raw", headers=ORG).json()
+        return {"prizes": [(p["name"], p["value"], tracks.get(p["track_id"])) for p in e["prizes"]],
+                "scores": sorted((r["title"], r["score"], r["n_reviews"]) for r in board["rows"]),
+                "conflicts": [(c["reason"], c["source"]) for c in client.get(f"{url}/conflicts", headers=ORG).json()]}
+
+    before = state(EV)
+    assert ("Best Security Project", "$100", "Security") in before["prizes"]
+    assert before["conflicts"] == [("former colleague", "declared")]
+    bundle = client.get(f"{ev}/export.json", headers=ORG).json()
+    copy = client.post("/api/v1/import", json=bundle, headers=ORG)
+    assert copy.status_code == 201, copy.text
+    assert state(copy.json()["id"]) == before
+
+    del bundle["conflicts"]  # files exported by earlier versions do not have this list
+    old = client.post("/api/v1/import", json=bundle, headers=ORG)
+    assert old.status_code == 201, old.text
+    assert state(old.json()["id"]) == {**before, "conflicts": []}
 
 
 def test_raw_fixtures_import_via_api(client):

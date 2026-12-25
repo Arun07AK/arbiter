@@ -223,7 +223,7 @@ document.addEventListener("DOMContentLoaded", function () {
 <div class="grid g2">
   <div class="card"><h3>Export</h3>
     <p><a class="btn" href="/api/v1/events/{{ e.id }}/export.json">Full event bundle (JSON)</a></p>
-    <p class="small muted">Same shape as the Dogfood fixtures.json plus rubric, prizes, pending assignments and the audit head hash. Import it into another Arbiter to move an event.</p>
+    <p class="small muted">Same shape as the Dogfood fixtures.json plus rubric, prizes, conflicts, pending assignments and the audit head hash. Import it into another Arbiter to move an event.</p>
     <ul>{% for k in csv_kinds %}<li><a href="/api/v1/events/{{ e.id }}/export/{{ k }}.csv">{{ k }}.csv</a></li>{% endfor %}</ul>
   </div>
   <div class="card"><h3>Import a new event</h3>

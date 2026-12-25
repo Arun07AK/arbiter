@@ -7,9 +7,11 @@ import json
 from collections import Counter, defaultdict
 
 from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 
 from .. import audit as audit_mod
 from .. import authz
+from ..db import lock_for_write
 from ..errors import Conflict, Forbidden, Invalid
 from ..judging.bradley_terry import bradley_terry
 from ..judging.integrity import close_call_flags, coverage_flags, judge_flags
@@ -27,7 +29,7 @@ def observations(ctx: Ctx, event: Event) -> tuple[list[Observation], list[Projec
     crit = rubric(event)
     rows = ctx.db.execute(
         select(Score).join(Assignment, Assignment.id == Score.assignment_id)
-        .where(Score.event_id == event.id, Assignment.status != "recused")
+        .where(Score.event_id == event.id, Assignment.status != "recused").options(selectinload(Score.items))
     ).scalars().all()
     obs = []
     for s in rows:
@@ -207,6 +209,8 @@ def progress(ctx: Ctx, event: Event) -> dict:
 
 def publish(ctx: Ctx, event: Event, method: str | None = None) -> ResultSnapshot:
     authz.require_organizer(ctx.db, ctx.user, event.id)
+    lock_for_write(ctx.db)  # check and publish as one step, or simultaneous requests publish twice
+    ctx.db.refresh(event)
     if event.results_published_at:
         raise Conflict("results are already published")
     if ctx.now() < event.submissions_close:

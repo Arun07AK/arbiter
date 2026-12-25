@@ -14,8 +14,10 @@ import random
 from collections import Counter, defaultdict
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import joinedload
 
 from .. import authz
+from ..db import lock_for_write
 from ..errors import Conflict, DeadlinePassed, Forbidden, Invalid, NotFound
 from ..models import Comment, Event, Project, User, Vote
 from .common import Ctx, get_or_404, iso, phase
@@ -46,7 +48,8 @@ def ballot(ctx: Ctx, event: Event) -> dict:
         raise Conflict("community voting is not enabled for this event")
     own = authz.team_of(ctx.db, user, event.id)
     projects = ctx.db.execute(select(Project).where(Project.event_id == event.id, Project.status == "submitted",
-                                                    Project.excluded.is_(False)).order_by(Project.id)).scalars().all()
+                                                    Project.excluded.is_(False)).order_by(Project.id)
+                              .options(joinedload(Project.team), joinedload(Project.track))).scalars().all()
     seed = int(hashlib.sha256(f"{event.id}:{user.id}".encode()).hexdigest()[:12], 16)
     random.Random(seed).shuffle(projects)
     mine = set(ctx.db.execute(select(Vote.project_id).where(Vote.event_id == event.id, Vote.voter_id == user.id)).scalars())
@@ -70,6 +73,7 @@ def cast_vote(ctx: Ctx, event: Event, project_id: str) -> Vote:
         raise Forbidden("you cannot vote for your own team")
     if "judge" in authz.roles(ctx.db, user, event.id):
         raise Forbidden("judges of this event do not vote in the community ballot")
+    lock_for_write(ctx.db)  # count and insert as one step, or simultaneous votes exceed the budget
     used = ctx.db.execute(select(func.count(Vote.id)).where(Vote.event_id == event.id, Vote.voter_id == user.id)).scalar()
     if ctx.db.execute(select(Vote.id).where(Vote.event_id == event.id, Vote.voter_id == user.id,
                                             Vote.project_id == project_id)).first():
@@ -97,9 +101,10 @@ def retract_vote(ctx: Ctx, event: Event, project_id: str):
 
 def vote_flags(ctx: Ctx, event: Event) -> dict[str, list[str]]:
     """Per voter suspicion reasons. Flagged votes are reported, not silently dropped."""
-    votes = ctx.db.execute(select(Vote).where(Vote.event_id == event.id)).scalars().all()
+    votes = ctx.db.execute(select(Vote.voter_id, Vote.ip_hash).where(Vote.event_id == event.id)).all()
     voters = {v.voter_id for v in votes}
-    users = {u.id: u for u in ctx.db.execute(select(User).where(User.id.in_(voters))).scalars()} if voters else {}
+    users = {u.id: u for u in ctx.db.execute(select(User.id, User.email_canonical, User.created_at)
+                                             .where(User.id.in_(voters)))} if voters else {}
     flags: dict[str, list[str]] = defaultdict(list)
     ip_voters: dict[str, set[str]] = defaultdict(set)
     for v in votes:
@@ -118,15 +123,15 @@ def vote_flags(ctx: Ctx, event: Event) -> dict[str, list[str]]:
     return dict(flags)
 
 
-def tally_rows(ctx: Ctx, event: Event) -> list[dict]:
-    votes = ctx.db.execute(select(Vote).where(Vote.event_id == event.id)).scalars().all()
-    flags = vote_flags(ctx, event)
+def tally_rows(ctx: Ctx, event: Event, flags: dict[str, list[str]] | None = None) -> list[dict]:
+    votes = ctx.db.execute(select(Vote.project_id, Vote.voter_id).where(Vote.event_id == event.id)).all()
+    flags = vote_flags(ctx, event) if flags is None else flags
     total, trusted = Counter(), Counter()
     for v in votes:
         total[v.project_id] += 1
         if not untrusted(flags.get(v.voter_id, [])):
             trusted[v.project_id] += 1
-    titles = {p.id: p.title for p in ctx.db.execute(select(Project).where(Project.event_id == event.id)).scalars()}
+    titles = dict(ctx.db.execute(select(Project.id, Project.title).where(Project.event_id == event.id)).all())
     rows = [{"project_id": pid, "title": titles.get(pid, pid), "votes": n, "trusted_votes": trusted[pid]}
             for pid, n in total.items()]
     rows.sort(key=lambda r: (-r["trusted_votes"], -r["votes"], r["project_id"]))
@@ -134,9 +139,9 @@ def tally_rows(ctx: Ctx, event: Event) -> list[dict]:
 
 
 def tally(ctx: Ctx, event: Event) -> dict:
-    authz.require_tally_visible(ctx.db, ctx.user, event)
+    authz.require_tally_visible(event, ctx.now())
     flags = vote_flags(ctx, event)
-    out = {"event_id": event.id, "rows": tally_rows(ctx, event),
+    out = {"event_id": event.id, "rows": tally_rows(ctx, event, flags),
            "flagged_voters": sum(1 for r in flags.values() if untrusted(r)),
            "ranking_basis": "trusted_votes (excludes alias accounts and accounts created after voting opened); "
                             "total shown for transparency"}
@@ -181,6 +186,7 @@ def hide_comment(ctx: Ctx, comment: Comment, hidden: bool = True) -> Comment:
 
 def comments_for(ctx: Ctx, project: Project) -> list[dict]:
     org = authz.is_organizer(ctx.db, ctx.user, project.event_id)
-    rows = ctx.db.execute(select(Comment).where(Comment.project_id == project.id).order_by(Comment.created_at)).scalars()
+    rows = ctx.db.execute(select(Comment).where(Comment.project_id == project.id).order_by(Comment.created_at)
+                          .options(joinedload(Comment.user))).scalars()
     return [{"id": c.id, "author": c.user.name, "body": c.body, "created_at": iso(c.created_at), "hidden": c.hidden}
             for c in rows if org or not c.hidden]
