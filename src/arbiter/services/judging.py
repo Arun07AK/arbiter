@@ -8,6 +8,7 @@ import secrets
 from collections import Counter, defaultdict
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import joinedload
 
 from .. import authz
 from ..errors import Conflict, DeadlinePassed, Forbidden, Invalid, NotFound
@@ -144,7 +145,7 @@ def conflicts_map(ctx: Ctx, event: Event) -> dict[str, set[str]]:
 def rankable_projects(ctx: Ctx, event: Event) -> list[Project]:
     return ctx.db.execute(select(Project).where(
         Project.event_id == event.id, Project.status == "submitted", Project.excluded.is_(False)
-    ).order_by(Project.id)).scalars().all()
+    ).order_by(Project.id).options(joinedload(Project.team), joinedload(Project.track))).scalars().all()
 
 
 def run_assignment(ctx: Ctx, event: Event, reviews_per_project: int | None = None, dry_run: bool = False,
