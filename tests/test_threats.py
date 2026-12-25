@@ -1,6 +1,10 @@
 """Tests for mitigations claimed in THREAT-MODEL.md that other files do not already cover."""
 
-from conftest import JUDGE_A, JUDGE_B, ORG, PARTICIPANT, at, signup
+import os
+import subprocess
+import sys
+
+from conftest import JUDGE_A, JUDGE_B, ORG, PARTICIPANT, ROOT, at, signup
 
 from arbiter.services.voting import SHARED_IP_THRESHOLD
 
@@ -60,6 +64,14 @@ def test_many_voters_on_one_network_are_flagged(client, app):
     t = client.get(f"/api/v1/events/{EV}/tally", headers=ORG).json()
     assert t["flagged_voters"] >= n
     assert any("shares a network" in reason for reasons in t["flags"].values() for reason in reasons)
+
+
+def test_real_password_hashes_use_240_000_rounds():
+    """Asks a fresh interpreter, because conftest.py lowers the rounds for the test process."""
+    code = "from arbiter.services import accounts; print(accounts._DUMMY_HASH, accounts.hash_password('x'))"
+    out = subprocess.run([sys.executable, "-c", code], env={**os.environ, "PYTHONPATH": str(ROOT / "src")},
+                         capture_output=True, text=True, check=True).stdout.split()
+    assert [h.split("$")[:2] for h in out] == [["pbkdf2_sha256", "240000"]] * 2
 
 
 def test_login_timing_does_not_skip_hashing_for_unknown_emails(client, monkeypatch):

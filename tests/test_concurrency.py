@@ -3,7 +3,6 @@
 import asyncio
 import threading
 import time
-from datetime import timedelta
 from functools import partial
 
 import httpx
@@ -13,9 +12,7 @@ from sqlalchemy import select
 from test_acceptance import serve
 
 from arbiter import audit
-from arbiter.db import utcnow
-from arbiter.models import AuditEntry, Session, User
-from arbiter.security import token_hash
+from arbiter.models import AuditEntry
 from arbiter.web import get_ctx
 
 
@@ -122,16 +119,8 @@ def test_limits_hold_when_requests_arrive_together(app):
             assert client.patch(ev, json={"max_team_size": 2}, headers=ORG).status_code == 200
             captain = signup(client, "captain@example.com")
             team = client.post(f"{ev}/teams", json={"name": "Race"}, headers=captain).json()
-            with app.state.sessionmaker() as db:  # straight to the database: hashing 12 passwords is slow
-                for i in range(12):
-                    email = f"friend{i}@example.com"
-                    db.add(User(id=f"friend{i}", email=email, email_canonical=email, name="Friend", password_hash=""))
-                    db.flush()
-                    db.add(Session(token_hash=token_hash(f"friend{i}"), user_id=f"friend{i}",
-                                   expires_at=utcnow() + timedelta(days=9999)))
-                db.commit()
+            friends = [signup(client, f"friend{i}@example.com") for i in range(12)]
             code = {"code": team["invite_code"]}
-            friends = [{"Cookie": f"session=friend{i}"} for i in range(12)]
             assert post_together([("/api/v1/teams/join", code, h) for h in friends]) == [200] + [409] * 11
             draft = {"event_id": "evt_01", "title": "Race"}
             assert post_together([("/api/v1/projects", draft, captain)] * 4) == [201, 409, 409, 409]
