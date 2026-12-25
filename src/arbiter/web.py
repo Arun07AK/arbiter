@@ -126,8 +126,9 @@ class TransactionMiddleware(BaseHTTPMiddleware):
                 host = request.headers.get("host", "")
                 bad_type = request.method == "POST" and not ctype.startswith("application/json")
                 if bad_type or (origin and origin.split("://", 1)[-1] != host):
-                    return JSONResponse({"error": {"code": "csrf", "message": "cookie authenticated writes must be "
-                                                   "same origin JSON requests"}}, status_code=403)
+                    message = "cookie authenticated writes must be same origin JSON requests"
+                    await run_in_threadpool(self._audit_cross_site, request, message)
+                    return JSONResponse({"error": {"code": "csrf", "message": message}}, status_code=403)
         try:
             response = await call_next(request)
         except Exception:
@@ -167,6 +168,11 @@ class TransactionMiddleware(BaseHTTPMiddleware):
                 ctx.db.rollback()
         finally:
             ctx.db.close()
+
+    def _audit_cross_site(self, request: Request, message: str):
+        get_ctx(request)  # refused before any endpoint ran, so nobody has looked up who is signed in yet
+        self._close(request, ok=False)
+        self._audit_denied(request, message)
 
     def _audit_denied(self, request: Request, message: str):
         """403s are security events: record who tried what, in its own transaction."""
