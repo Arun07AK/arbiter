@@ -44,6 +44,8 @@ def _apply_fields(event: Event, data: dict):
             continue
         if k in DATE_FIELDS:
             v = parse_dt(v, k)
+        elif v is None:
+            raise Invalid(f"{k} cannot be empty")
         setattr(event, k, v)
 
 

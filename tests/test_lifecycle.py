@@ -214,3 +214,10 @@ def test_closing_submissions_early_opens_judging_and_default_voting(client, app)
     assert client.post(f"/api/v1/events/{ev['id']}/close", json={"what": "submissions"}, headers=ORG).status_code == 200
     e = client.get(f"/api/v1/events/{ev['id']}").json()
     assert e["phase"]["judging_open"] and e["phase"]["voting_open"] and not e["phase"]["submissions_open"]
+
+
+def test_empty_event_settings_are_refused_with_a_reason(client):
+    for field in ("max_team_size", "votes_per_voter", "tagline", "is_public"):
+        r = client.patch("/api/v1/events/evt_01", json={field: None}, headers=ORG)
+        assert r.status_code == 422 and field in r.json()["error"]["message"], (field, r.text)
+    assert client.patch("/api/v1/events/evt_01", json={"judging_close": None}, headers=ORG).status_code == 200
