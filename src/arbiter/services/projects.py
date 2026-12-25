@@ -5,6 +5,7 @@ from __future__ import annotations
 from sqlalchemy import func, or_, select
 
 from .. import authz
+from ..db import lock_for_write
 from ..errors import Conflict, DeadlinePassed, Forbidden, Invalid, NotFound
 from ..judging.integrity import ProjectLite, find_duplicates
 from ..models import Event, Project, Team, Track
@@ -71,6 +72,7 @@ def create_project(ctx: Ctx, data: dict) -> Project:
     enforce_deadline(ctx, event)
     if team is None or not authz.is_team_member(ctx.db, user, team.id):
         raise Forbidden("join or create a team for this event before submitting")
+    lock_for_write(ctx.db)  # check and create as one step, or simultaneous requests create two projects
     active = ctx.db.execute(
         select(Project.id).where(Project.team_id == team.id, Project.status != "withdrawn")
     ).first()

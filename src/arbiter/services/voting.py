@@ -16,6 +16,7 @@ from collections import Counter, defaultdict
 from sqlalchemy import func, select
 
 from .. import authz
+from ..db import lock_for_write
 from ..errors import Conflict, DeadlinePassed, Forbidden, Invalid, NotFound
 from ..models import Comment, Event, Project, User, Vote
 from .common import Ctx, get_or_404, iso, phase
@@ -70,6 +71,7 @@ def cast_vote(ctx: Ctx, event: Event, project_id: str) -> Vote:
         raise Forbidden("you cannot vote for your own team")
     if "judge" in authz.roles(ctx.db, user, event.id):
         raise Forbidden("judges of this event do not vote in the community ballot")
+    lock_for_write(ctx.db)  # count and insert as one step, or simultaneous votes exceed the budget
     used = ctx.db.execute(select(func.count(Vote.id)).where(Vote.event_id == event.id, Vote.voter_id == user.id)).scalar()
     if ctx.db.execute(select(Vote.id).where(Vote.event_id == event.id, Vote.voter_id == user.id,
                                             Vote.project_id == project_id)).first():

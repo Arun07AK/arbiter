@@ -10,6 +10,7 @@ from sqlalchemy import select
 
 from .. import audit as audit_mod
 from .. import authz
+from ..db import lock_for_write
 from ..errors import Conflict, Forbidden, Invalid
 from ..judging.bradley_terry import bradley_terry
 from ..judging.integrity import close_call_flags, coverage_flags, judge_flags
@@ -207,6 +208,8 @@ def progress(ctx: Ctx, event: Event) -> dict:
 
 def publish(ctx: Ctx, event: Event, method: str | None = None) -> ResultSnapshot:
     authz.require_organizer(ctx.db, ctx.user, event.id)
+    lock_for_write(ctx.db)  # check and publish as one step, or simultaneous requests publish twice
+    ctx.db.refresh(event)
     if event.results_published_at:
         raise Conflict("results are already published")
     if ctx.now() < event.submissions_close:
