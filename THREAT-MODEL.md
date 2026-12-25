@@ -31,7 +31,7 @@ Every mitigation marked "tested" has a test in `tests/` or a probe in `tools/ext
 
 | threat | mitigation | status |
 |---|---|---|
-| Judge reads another judge's scores by URL or API | every read goes through `authz.can_read_judge_scores` (own scores, or organizer of that event); tested on every route that returns scores | tested |
+| Judge reads another judge's scores by URL or API | `services.judging.read_judge_scores` returns only your own scores, or any judge's in an event you organize; the exports that hold everyone's scores are organizer only; tested on every route that returns scores | tested |
 | Judge scores a project not assigned to them | a score must reference the judge's own assignment; others get 403 | tested |
 | Judge scores a team they have a conflict with | conflicts remove assignments (recused) and block scoring; team membership is an automatic conflict | tested |
 | Judge or participant sees the live leaderboard | leaderboard and method comparison are organizer only until publish | tested |

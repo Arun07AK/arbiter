@@ -1,9 +1,10 @@
-"""Every authorization decision in Arbiter lives in this file.
+"""The role checks of Arbiter live in this file.
 
 Routes never compare roles themselves; they call one of these functions,
 which raise ``NotAuthenticated`` (401) or ``Forbidden`` (403). That keeps
 the policy reviewable in one sitting and lets tests/test_authz.py walk a
-full role by endpoint matrix against it.
+full role by endpoint matrix against it. Whose scores a person may read spans
+several events, so that one rule is in ``services.judging.read_judge_scores``.
 """
 
 from __future__ import annotations
@@ -81,22 +82,6 @@ def require_any_judge(db: DB, user: User | None) -> User:
     if not ok and not user.is_admin:
         raise Forbidden("only judges have scores")
     return user
-
-
-def can_read_judge_scores(db: DB, viewer: User | None, judge_id: str, event_id: str | None) -> bool:
-    """A judge may read their own scores. Organizers of the event may read anyone's.
-
-    This is the check the acceptance suite probes as ``peer_scores``.
-    """
-    if viewer is None:
-        return False
-    if viewer.id == judge_id:
-        return True
-    if viewer.is_admin:
-        return True
-    if event_id is None:
-        return False
-    return is_organizer(db, viewer, event_id)
 
 
 def team_of(db: DB, user: User | None, event_id: str) -> str | None:

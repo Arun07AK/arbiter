@@ -63,7 +63,7 @@ event: fixed tokens and a shared password are for the checker and the demo only.
   expertise is preferred, load is spread evenly, reruns only top up. Manual assignment too.
 * Weighted rubric (criteria, weights, scale per criterion). Keys lock once scores exist; weights
   stay editable and the change is audited.
-* Judge isolation is enforced in one policy function (`authz.can_read_judge_scores`): a judge
+* Judge isolation is enforced in one function (`services.judging.read_judge_scores`): a judge
   asking for another judge's scores gets 403 from the API, not a hidden button.
 * Live organizer progress view (per judge and per project, refreshes every 4 s).
 * Normalization: five methods side by side, default is a ridge regularised judge offset model.
