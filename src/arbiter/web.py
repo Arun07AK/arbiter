@@ -2,14 +2,17 @@
 
 from __future__ import annotations
 
+import asyncio
 import logging
 import secrets
 
 from fastapi import Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, JSONResponse
 from starlette.middleware.base import BaseHTTPMiddleware
 
 from . import audit
+from .db import holds_write_lock
 from .errors import AppError
 from .security import ip_hash
 from .services.accounts import user_for_token
@@ -132,14 +135,21 @@ class TransactionMiddleware(BaseHTTPMiddleware):
             raise
         ok = response.status_code < 400
         try:
+            # Never wait for the write lock on the event loop: the request that holds the lock commits
+            # there, so both would hang. A change not written yet is written in a thread first, and
+            # not one of the endpoint threads: those may all be waiting for the connection held here.
+            ctx = getattr(request.state, "ctx", None)
+            if ok and ctx and (ctx.db.new or ctx.db.dirty or ctx.db.deleted) and not holds_write_lock(ctx.db):
+                await asyncio.to_thread(ctx.db.flush)
             self._close(request, ok=ok)
         except Exception:  # commit failed: report it instead of pretending success
             log.exception("commit failed")
+            self._close(request, ok=False)
             return JSONResponse({"error": {"code": "commit_failed", "message": "could not save, try again"}},
                                 status_code=500)
         denied = getattr(request.state, "denied", None)
         if denied is not None:
-            self._audit_denied(request, denied)
+            await run_in_threadpool(self._audit_denied, request, denied)
         return response
 
     def _close(self, request: Request, ok: bool):

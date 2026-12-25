@@ -5,10 +5,14 @@ import threading
 import time
 
 import httpx
-from conftest import PARTICIPANT
+from conftest import JUDGE_A, PARTICIPANT
+from fastapi import Depends
+from sqlalchemy import select
 from test_acceptance import serve
 
 from arbiter import audit
+from arbiter.models import AuditEntry
+from arbiter.web import get_ctx
 
 
 def together(*jobs):
@@ -45,6 +49,37 @@ def test_audit_chain_survives_simultaneous_entries(app, monkeypatch):
 
     together(write, write, write)
     with app.state.sessionmaker() as db:
+        assert audit.verify_chain(db) == (True, None)
+
+
+def test_a_slow_write_does_not_freeze_everyone_else(app):
+    """A refused request and a logout both write late; neither may wait for the lock on the event loop."""
+    writing = threading.Event()
+
+    def slow_write(ctx=Depends(get_ctx)):
+        ctx.audit("test.slow_write")
+        writing.set()
+        time.sleep(0.5)
+        return {}
+
+    app.add_api_route("/api/test/slow-write", slow_write, methods=["GET"])
+    server, thread, port = serve(app)
+    url = f"http://127.0.0.1:{port}"
+    try:
+        for late in (lambda: httpx.get(f"{url}/api/judge/scores?judge=jdg_26", headers=JUDGE_A, timeout=60),
+                     lambda: httpx.post(f"{url}/api/v1/auth/logout", headers=PARTICIPANT, json={}, timeout=60)):
+            writing.clear()
+            start = time.monotonic()
+            slow, response = together(lambda: httpx.get(f"{url}/api/test/slow-write", timeout=60),
+                                      lambda late=late: writing.wait(5) and late())
+            assert slow.status_code == 200
+            assert response.status_code in (200, 403)
+            assert time.monotonic() - start < 5
+    finally:
+        server.should_exit = True
+        thread.join(5)
+    with app.state.sessionmaker() as db:
+        assert db.execute(select(AuditEntry).where(AuditEntry.action == "access.denied")).scalars().all()
         assert audit.verify_chain(db) == (True, None)
 
 
