@@ -159,12 +159,13 @@ def main() -> int:
 
     def webhooks():
         s, b, _ = req(base, f"/api/v1/events/{EVENT}/webhooks", org, "POST",
-                      {"url": "http://127.0.0.1:9/hook", "events": ["project.submitted"]})
+                      {"url": "http://127.0.0.1:9/hook", "event_types": ["project.submitted"]})
         hook = js(b) or {}
         secret = bool(hook.get("secret"))
         s2, _, _ = req(base, f"/api/v1/events/{EVENT}/webhooks", part)
         s3, _, _ = req(base, f"/api/v1/webhooks/{hook.get('id')}", org, "DELETE")
-        return s == 201 and secret and s2 == 403 and s3 == 200, \
+        chosen = hook.get("event_types") == ["project.submitted"]  # and not every event
+        return s == 201 and secret and chosen and s2 == 403 and s3 == 200, \
             f"create {s} (HMAC secret returned: {secret}), participant list {s2}, delete {s3}"
 
     def signing_key():
