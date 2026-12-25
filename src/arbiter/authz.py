@@ -14,7 +14,6 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DB
 
-from .db import utcnow
 from .errors import Forbidden, NotAuthenticated
 from .models import Conflict, Event, EventRole, Project, TeamMember, User
 
@@ -131,12 +130,11 @@ def results_visible(db: DB, viewer: User | None, event: Event) -> bool:
     return is_organizer(db, viewer, event.id)
 
 
-def voting_closed(event: Event, now: datetime | None = None) -> bool:
-    now = now or utcnow()
+def voting_closed(event: Event, now: datetime) -> bool:
     return event.voting_close is not None and now >= event.voting_close
 
 
-def require_tally_visible(db: DB, viewer: User | None, event: Event) -> None:
+def require_tally_visible(event: Event, now: datetime) -> None:
     """Vote tallies are hidden from everyone, organizers included, until voting closes.
 
     Organizers can close voting early, and that action is audited, so the
@@ -144,5 +142,5 @@ def require_tally_visible(db: DB, viewer: User | None, event: Event) -> None:
     """
     if not event.voting_enabled:
         raise Forbidden("community voting is not enabled for this event")
-    if not voting_closed(event):
+    if not voting_closed(event, now):
         raise Forbidden("vote counts are hidden until voting closes", code="results_hidden")

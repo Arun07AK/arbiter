@@ -139,7 +139,7 @@ def tally_rows(ctx: Ctx, event: Event, flags: dict[str, list[str]] | None = None
 
 
 def tally(ctx: Ctx, event: Event) -> dict:
-    authz.require_tally_visible(ctx.db, ctx.user, event)
+    authz.require_tally_visible(event, ctx.now())
     flags = vote_flags(ctx, event)
     out = {"event_id": event.id, "rows": tally_rows(ctx, event, flags),
            "flagged_voters": sum(1 for r in flags.values() if untrusted(r)),

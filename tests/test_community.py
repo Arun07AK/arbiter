@@ -51,6 +51,15 @@ def test_tally_hidden_until_close_then_flags_reported(client, app):
     assert "flags" not in pub
 
 
+def test_tally_opens_when_the_events_clock_reaches_the_closing_time(client, app):
+    client.patch(f"/api/v1/events/{EV}", json={"voting_close": "2026-03-05T00:00:00Z"}, headers=ORG)
+    for now, status in (("2026-03-04T23:59:59Z", 403), ("2026-03-05T00:00:00Z", 200)):
+        at(app, now)
+        assert client.get(f"/api/v1/events/{EV}/tally", headers=ORG).status_code == status, now
+        page = client.get(f"/events/{EV}/results")
+        assert page.status_code == 200 and ("Community vote" in page.text) == (status == 200), now
+
+
 def test_comments_moderation_and_duplicates(client):
     h = signup(client, "commenter@example.com")
     r = client.post("/api/v1/projects/prj_02/comments", json={"body": "Nice work"}, headers=h)

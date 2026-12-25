@@ -232,7 +232,7 @@ def results_page(event_id: str, request: Request, ctx: Ctx = Depends(get_ctx)):
     except AppError:
         board = None
     tally = None
-    if e.voting_enabled and authz.voting_closed(e):
+    if e.voting_enabled and authz.voting_closed(e, ctx.now()):
         tally = voting.tally(ctx, e)
     return render(request, ctx, "results.html", e=e, board=board, tally=tally, phase=phase(e, ctx.now()))
 
