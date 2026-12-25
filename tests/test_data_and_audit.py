@@ -37,6 +37,14 @@ def test_export_import_round_trip_preserves_results(client):
     assert [r["score"] for r in a] == [r["score"] for r in b]
 
 
+def test_private_event_stays_private_after_export_and_import(client):
+    client.patch(f"/api/v1/events/{EV}", json={"is_public": False}, headers=ORG)
+    bundle = client.get(f"/api/v1/events/{EV}/export.json", headers=ORG).json()
+    copy = client.post("/api/v1/import", json=bundle, headers=ORG).json()
+    assert client.get(f"/api/v1/events/{copy['id']}").status_code == 404
+    assert client.get(f"/api/v1/projects?event={copy['id']}").json()["total"] == 0
+
+
 def test_raw_fixtures_import_via_api(client):
     data = json.loads(FIXTURES.read_text())
     r = client.post("/api/v1/import", json=data, headers=ADMIN)

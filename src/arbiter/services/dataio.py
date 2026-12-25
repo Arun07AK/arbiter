@@ -92,7 +92,8 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
         voting_close=parse_dt(ev.get("voting_close"), "voting_close"),
         votes_per_voter=int(ev.get("votes_per_voter", 3)), max_team_size=int(ev.get("max_team_size", 4)),
         reviews_per_project=int(ev.get("reviews_per_project", 3)), judging_mode=ev.get("judging_mode", "both"),
-        normalization_method=ev.get("normalization_method", "offset"), is_public=True, created_at=ctx.now(),
+        normalization_method=ev.get("normalization_method", "offset"),
+        is_public=bool(ev.get("is_public", True)), created_at=ctx.now(),
         created_by=organizer.id if organizer else None,
     )
     base = slugify(ev.get("slug") or event.name)
@@ -223,7 +224,7 @@ def export_bundle(ctx: Ctx, event: Event) -> dict:
     return {
         "format": FORMAT, "exported_at": iso(ctx.now()), "audit_head": audit_mod.head_hash(db),
         "event": {"id": event.id, "name": event.name, "slug": event.slug, "tagline": event.tagline,
-                  "description": event.description, "submissions_open": iso(event.submissions_open),
+                  "description": event.description, "is_public": event.is_public, "submissions_open": iso(event.submissions_open),
                   "submissions_close": iso(event.submissions_close), "judging_open": iso(event.judging_open),
                   "judging_close": iso(event.judging_close), "voting_enabled": event.voting_enabled,
                   "voting_open": iso(event.voting_open), "voting_close": iso(event.voting_close),
