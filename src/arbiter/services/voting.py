@@ -14,6 +14,7 @@ import random
 from collections import Counter, defaultdict
 
 from sqlalchemy import func, select
+from sqlalchemy.orm import joinedload
 
 from .. import authz
 from ..db import lock_for_write
@@ -47,7 +48,8 @@ def ballot(ctx: Ctx, event: Event) -> dict:
         raise Conflict("community voting is not enabled for this event")
     own = authz.team_of(ctx.db, user, event.id)
     projects = ctx.db.execute(select(Project).where(Project.event_id == event.id, Project.status == "submitted",
-                                                    Project.excluded.is_(False)).order_by(Project.id)).scalars().all()
+                                                    Project.excluded.is_(False)).order_by(Project.id)
+                              .options(joinedload(Project.team), joinedload(Project.track))).scalars().all()
     seed = int(hashlib.sha256(f"{event.id}:{user.id}".encode()).hexdigest()[:12], 16)
     random.Random(seed).shuffle(projects)
     mine = set(ctx.db.execute(select(Vote.project_id).where(Vote.event_id == event.id, Vote.voter_id == user.id)).scalars())
@@ -183,6 +185,7 @@ def hide_comment(ctx: Ctx, comment: Comment, hidden: bool = True) -> Comment:
 
 def comments_for(ctx: Ctx, project: Project) -> list[dict]:
     org = authz.is_organizer(ctx.db, ctx.user, project.event_id)
-    rows = ctx.db.execute(select(Comment).where(Comment.project_id == project.id).order_by(Comment.created_at)).scalars()
+    rows = ctx.db.execute(select(Comment).where(Comment.project_id == project.id).order_by(Comment.created_at)
+                          .options(joinedload(Comment.user))).scalars()
     return [{"id": c.id, "author": c.user.name, "body": c.body, "created_at": iso(c.created_at), "hidden": c.hidden}
             for c in rows if org or not c.hidden]

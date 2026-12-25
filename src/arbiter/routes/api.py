@@ -233,7 +233,7 @@ def rotate(team_id: str, ctx: Ctx = Depends(get_ctx)):
 @router.get("/projects", tags=["projects"])
 def gallery(event: str | None = None, q: str = "", track: str = "", page: int = 1, per_page: int = 60,
             sort: str = "title", ctx: Ctx = Depends(get_ctx)):
-    rows, total = projects.gallery(ctx, event, q, track, page, per_page, sort)
+    rows, total = projects.gallery(ctx, event, q, track, page, per_page, sort, with_members=True)
     return {"total": total, "page": page, "per_page": per_page, "items": [projects.project_dict(ctx, p) for p in rows]}
 
 

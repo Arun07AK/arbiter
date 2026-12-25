@@ -8,7 +8,7 @@ import secrets
 from collections import Counter, defaultdict
 
 from sqlalchemy import func, select
-from sqlalchemy.orm import joinedload
+from sqlalchemy.orm import joinedload, selectinload
 
 from .. import authz
 from ..errors import Conflict, DeadlinePassed, Forbidden, Invalid, NotFound
@@ -319,7 +319,7 @@ def read_judge_scores(ctx: Ctx, judge_ref: str | None = None, event_id: str | No
         stmt = stmt.where(Score.event_id == event_id)
     if allowed_events is not None:
         stmt = stmt.where(Score.event_id.in_(allowed_events))
-    scores = ctx.db.execute(stmt.order_by(Score.submitted_at)).scalars().all()
+    scores = ctx.db.execute(stmt.order_by(Score.submitted_at).options(selectinload(Score.items))).scalars().all()
     return {"judge": target_id, "count": len(scores), "scores": [score_dict(s) for s in scores]}
 
 
@@ -327,10 +327,16 @@ def judge_queue(ctx: Ctx, event: Event) -> list[dict]:
     user = authz.require_judge(ctx.db, ctx.user, event.id)
     rows = ctx.db.execute(select(Assignment).where(Assignment.event_id == event.id, Assignment.judge_id == user.id,
                                                    Assignment.status != "recused")  # recused work leaves the queue
-                          .order_by(Assignment.status.desc(), Assignment.batch, Assignment.project_id)).scalars().all()
+                          .order_by(Assignment.status.desc(), Assignment.batch, Assignment.project_id)
+                          .options(joinedload(Assignment.project).joinedload(Project.team),
+                                   joinedload(Assignment.project).joinedload(Project.track))).scalars().all()
+    scores = {s.assignment_id: s for s in ctx.db.execute(
+        select(Score).join(Assignment, Assignment.id == Score.assignment_id)
+        .where(Assignment.event_id == event.id, Assignment.judge_id == user.id)
+        .options(selectinload(Score.items))).scalars()}
     out = []
     for a in rows:
-        s = ctx.db.execute(select(Score).where(Score.assignment_id == a.id)).scalar_one_or_none()
+        s = scores.get(a.id)
         out.append({"assignment_id": a.id, "status": a.status, "batch": a.batch, "project": {
             "id": a.project.id, "title": a.project.title, "summary": a.project.summary,
             "repo_url": a.project.repo_url, "demo_url": a.project.demo_url,
