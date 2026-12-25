@@ -16,6 +16,9 @@ EV = "/api/v1/events/evt_01"  # 41 projects, 30 judges, 126 scores
     (f"{EV}/ballot", PARTICIPANT, 10),
     (f"{EV}/my-assignments", JUDGE_A, 12),
     ("/api/v1/judge/scores", JUDGE_A, 10),
+    (f"{EV}/export.json", ORG, 25),
+    (f"{EV}/export/scores.csv", ORG, 12),
+    (f"{EV}/export/projects.csv", ORG, 10),
 ])
 def test_query_count_does_not_grow_with_the_event(client, app, path, headers, limit):
     statements = []

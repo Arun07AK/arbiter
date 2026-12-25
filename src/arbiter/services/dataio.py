@@ -15,6 +15,7 @@ from collections import defaultdict
 from datetime import timedelta
 
 from sqlalchemy import select
+from sqlalchemy.orm import joinedload, selectinload
 
 from .. import audit as audit_mod
 from .. import authz
@@ -213,9 +214,11 @@ def export_bundle(ctx: Ctx, event: Event) -> dict:
     jt = defaultdict(list)
     for r in db.execute(select(JudgeTrack).where(JudgeTrack.event_id == event.id)).scalars():
         jt[r.user_id].append(r.track_id)
-    teams = db.execute(select(Team).where(Team.event_id == event.id).order_by(Team.id)).scalars().all()
+    teams = db.execute(select(Team).where(Team.event_id == event.id).order_by(Team.id).options(
+        selectinload(Team.members).joinedload(TeamMember.user))).scalars().all()
     projects = db.execute(select(Project).where(Project.event_id == event.id).order_by(Project.id)).scalars().all()
-    scores = db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)).scalars().all()
+    scores = db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)
+                        .options(selectinload(Score.items))).scalars().all()
     pending = db.execute(select(Assignment).where(Assignment.event_id == event.id, Assignment.status != "done")).scalars().all()
     return {
         "format": FORMAT, "exported_at": iso(ctx.now()), "audit_head": audit_mod.head_hash(db),
@@ -271,14 +274,16 @@ def csv_export(ctx: Ctx, event: Event, kind: str) -> str:
         crit = event.criteria
         rub = rubric(event)
         rows = []
-        for s in db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)).scalars():
+        for s in db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)
+                            .options(selectinload(Score.items))).scalars():
             vals = {i.criterion.key: i.value for i in s.items}
             comp = composite(vals, rub)
             rows.append([s.project_id, s.judge_id, *[vals.get(c.key) for c in crit],
                          round(comp, 4) if comp is not None else None, s.comment, iso(s.submitted_at)])
         return _csv(["project_id", "judge_id", *[c.key for c in crit], "composite", "comment", "submitted_at"], rows)
     if kind == "projects":
-        rows = db.execute(select(Project).where(Project.event_id == event.id).order_by(Project.id)).scalars()
+        rows = db.execute(select(Project).where(Project.event_id == event.id).order_by(Project.id)
+                          .options(joinedload(Project.team), joinedload(Project.track))).scalars()
         return _csv(["project_id", "title", "team", "track", "status", "submitted_at", "repo_url", "duplicate_of",
                      "excluded"], ([p.id, p.title, p.team.name, p.track.name if p.track else None, p.status,
                                     iso(p.submitted_at), p.repo_url, p.duplicate_of, p.excluded] for p in rows))
@@ -302,7 +307,8 @@ def csv_export(ctx: Ctx, event: Event, kind: str) -> str:
                     ([r["project_id"], r["title"], r["votes"], r["trusted_votes"]] for r in t["rows"]))
     if kind == "comments":
         rows = db.execute(select(Comment).join(Project, Project.id == Comment.project_id)
-                          .where(Project.event_id == event.id).order_by(Comment.created_at)).scalars()
+                          .where(Project.event_id == event.id).order_by(Comment.created_at)
+                          .options(joinedload(Comment.user))).scalars()
         return _csv(["comment_id", "project_id", "author", "created_at", "hidden", "body"],
                     ([c.id, c.project_id, c.user.name, iso(c.created_at), c.hidden, c.body] for c in rows))
     raise Invalid("unknown export; use results, scores, projects, assignments, audit, votes or comments")
