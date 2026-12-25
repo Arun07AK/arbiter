@@ -40,6 +40,9 @@ def get_ctx(request: Request) -> Ctx:
                   webhooks=st.dispatcher, ip_hash=ip_hash(client_ip(request), st.ip_salt),
                   now_override=getattr(st, "now", None))
         ctx.user = user_for_token(db, token, ctx.now())
+        # Give the connection back until the endpoint runs. Holding it while queueing for a worker
+        # thread deadlocks a burst: every thread ends up waiting for a connection held in that queue.
+        db.commit()
         request.state.user_id = ctx.user.id if ctx.user else None
         request.state.ctx = ctx
     return request.state.ctx
