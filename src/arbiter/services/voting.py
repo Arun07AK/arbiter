@@ -101,9 +101,10 @@ def retract_vote(ctx: Ctx, event: Event, project_id: str):
 
 def vote_flags(ctx: Ctx, event: Event) -> dict[str, list[str]]:
     """Per voter suspicion reasons. Flagged votes are reported, not silently dropped."""
-    votes = ctx.db.execute(select(Vote).where(Vote.event_id == event.id)).scalars().all()
+    votes = ctx.db.execute(select(Vote.voter_id, Vote.ip_hash).where(Vote.event_id == event.id)).all()
     voters = {v.voter_id for v in votes}
-    users = {u.id: u for u in ctx.db.execute(select(User).where(User.id.in_(voters))).scalars()} if voters else {}
+    users = {u.id: u for u in ctx.db.execute(select(User.id, User.email_canonical, User.created_at)
+                                             .where(User.id.in_(voters)))} if voters else {}
     flags: dict[str, list[str]] = defaultdict(list)
     ip_voters: dict[str, set[str]] = defaultdict(set)
     for v in votes:
@@ -122,15 +123,15 @@ def vote_flags(ctx: Ctx, event: Event) -> dict[str, list[str]]:
     return dict(flags)
 
 
-def tally_rows(ctx: Ctx, event: Event) -> list[dict]:
-    votes = ctx.db.execute(select(Vote).where(Vote.event_id == event.id)).scalars().all()
-    flags = vote_flags(ctx, event)
+def tally_rows(ctx: Ctx, event: Event, flags: dict[str, list[str]] | None = None) -> list[dict]:
+    votes = ctx.db.execute(select(Vote.project_id, Vote.voter_id).where(Vote.event_id == event.id)).all()
+    flags = vote_flags(ctx, event) if flags is None else flags
     total, trusted = Counter(), Counter()
     for v in votes:
         total[v.project_id] += 1
         if not untrusted(flags.get(v.voter_id, [])):
             trusted[v.project_id] += 1
-    titles = {p.id: p.title for p in ctx.db.execute(select(Project).where(Project.event_id == event.id)).scalars()}
+    titles = dict(ctx.db.execute(select(Project.id, Project.title).where(Project.event_id == event.id)).all())
     rows = [{"project_id": pid, "title": titles.get(pid, pid), "votes": n, "trusted_votes": trusted[pid]}
             for pid, n in total.items()]
     rows.sort(key=lambda r: (-r["trusted_votes"], -r["votes"], r["project_id"]))
@@ -140,7 +141,7 @@ def tally_rows(ctx: Ctx, event: Event) -> list[dict]:
 def tally(ctx: Ctx, event: Event) -> dict:
     authz.require_tally_visible(ctx.db, ctx.user, event)
     flags = vote_flags(ctx, event)
-    out = {"event_id": event.id, "rows": tally_rows(ctx, event),
+    out = {"event_id": event.id, "rows": tally_rows(ctx, event, flags),
            "flagged_voters": sum(1 for r in flags.values() if untrusted(r)),
            "ranking_basis": "trusted_votes (excludes alias accounts and accounts created after voting opened); "
                             "total shown for transparency"}
