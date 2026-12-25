@@ -24,10 +24,12 @@ from ..judging.scoring import composite
 from ..models import (
     Assignment,
     Comment,
+    Conflict,
     Criterion,
     Event,
     EventRole,
     JudgeTrack,
+    Prize,
     Project,
     Score,
     ScoreItem,
@@ -112,6 +114,11 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
                    description=t.get("description", ""), position=i)
         ctx.db.add(tr)
         track_map[t.get("id")] = tr.id
+    for i, p in enumerate(data.get("prizes") or []):
+        p = {"name": p} if isinstance(p, str) else p  # a plain name is fine, as when creating an event
+        if p.get("name"):
+            ctx.db.add(Prize(event_id=event.id, name=p["name"], value=p.get("value") or "",
+                             track_id=track_map.get(p.get("track")), position=i))
 
     crit_keys: list[str] = []
     for s in data.get("scores", []):
@@ -162,6 +169,12 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
             ctx.db.add(TeamMember(team_id=team.id, user_id=u.id, event_id=event.id, is_captain=(i == 0),
                                   joined_at=ctx.now()))
             grant_role(ctx, event, u, "participant")
+    for c in data.get("conflicts") or []:
+        jid, tid = judge_map.get(c.get("judge")), team_map.get(c.get("team"))
+        if not jid or not tid:
+            raise Invalid(f"conflict references unknown judge or team: {c.get('judge')} / {c.get('team')}")
+        ctx.db.add(Conflict(event_id=event.id, judge_id=jid, team_id=tid, reason=c.get("reason") or "",
+                            source=c.get("source", "declared"), created_at=ctx.now()))
     ctx.db.flush()
 
     project_map = {}
@@ -178,12 +191,14 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
         project_map[p.get("id")] = pr.id
     ctx.db.flush()
 
+    # A score by a judge who later declared a conflict is kept for the record but must not count.
+    recused = {(a["judge"], a["project"]) for a in data.get("assignments", []) if a.get("status") == "recused"}
     for s in data.get("scores", []):
         jid, pid = judge_map.get(s["judge"]), project_map.get(s["project"])
         if not jid or not pid:
             raise Invalid(f"score references unknown judge or project: {s['judge']} / {s['project']}")
-        a = Assignment(event_id=event.id, judge_id=jid, project_id=pid, batch=0, source="import", status="done",
-                       created_at=ctx.now())
+        a = Assignment(event_id=event.id, judge_id=jid, project_id=pid, batch=0, source="import",
+                       status="recused" if (s["judge"], s["project"]) in recused else "done", created_at=ctx.now())
         ctx.db.add(a)
         ctx.db.flush()
         at = parse_dt(s.get("submitted_at"), "score.submitted_at") or ctx.now()
@@ -193,7 +208,7 @@ def import_bundle(ctx: Ctx, data: dict, organizer: User | None = None, password:
         ctx.db.flush()
         for k, v in s.get("criteria", {}).items():
             ctx.db.add(ScoreItem(score_id=sc.id, criterion_id=crit_by_key[k].id, value=int(v)))
-    for a in data.get("assignments", []):  # pending assignments from an export
+    for a in data.get("assignments", []):  # pending and recused assignments from an export
         jid, pid = judge_map.get(a["judge"]), project_map.get(a["project"])
         if jid and pid and not ctx.db.execute(select(Assignment.id).where(Assignment.judge_id == jid,
                                                                           Assignment.project_id == pid)).first():
@@ -220,6 +235,7 @@ def export_bundle(ctx: Ctx, event: Event) -> dict:
     projects = db.execute(select(Project).where(Project.event_id == event.id).order_by(Project.id)).scalars().all()
     scores = db.execute(select(Score).where(Score.event_id == event.id).order_by(Score.project_id, Score.judge_id)
                         .options(selectinload(Score.items))).scalars().all()
+    conflicts = db.execute(select(Conflict).where(Conflict.event_id == event.id).order_by(Conflict.id)).scalars().all()
     pending = db.execute(select(Assignment).where(Assignment.event_id == event.id, Assignment.status != "done")).scalars().all()
     return {
         "format": FORMAT, "exported_at": iso(ctx.now()), "audit_head": audit_mod.head_hash(db),
@@ -237,6 +253,7 @@ def export_bundle(ctx: Ctx, event: Event) -> dict:
                     "min_score": c.min_score, "max_score": c.max_score} for c in event.criteria],
         "judges": [{"id": j.id, "name": j.name, "email": j.email, "tracks": jt[j.id]} for j in judges],
         "teams": [{"id": t.id, "name": t.name, "members": [m.user.email for m in t.members]} for t in teams],
+        "conflicts": [{"judge": c.judge_id, "team": c.team_id, "reason": c.reason, "source": c.source} for c in conflicts],
         "projects": [{"id": p.id, "team": p.team_id, "track": p.track_id, "title": p.title, "summary": p.summary,
                       "description": p.description, "repo_url": p.repo_url, "demo_url": p.demo_url,
                       "status": p.status, "submitted_at": iso(p.submitted_at), "excluded": p.excluded,
