@@ -23,6 +23,15 @@ def test_conflict_recuses_existing_assignment_and_blocks_scoring(client):
     assert mine["assignment_id"] not in ids
 
 
+def test_judge_who_is_on_a_team_cannot_be_given_its_project(client):
+    judge = client.post(f"/api/v1/events/{EV}/roles", json={"email": "priya1@example.org", "role": "judge"},
+                        headers=ORG).json()["user_id"]
+    by_team = {p["team"]["id"]: p["id"] for p in client.get(f"/api/v1/projects?event={EV}").json()["items"]}
+    codes = [client.post(f"/api/v1/events/{EV}/assignments", json={"judge_id": judge, "project_id": by_team[team]},
+                         headers=ORG).status_code for team in ("tm_01", "tm_02")]  # Priya captains tm_01
+    assert codes == [409, 201]
+
+
 def test_team_invite_rotation_kills_the_old_link(client, app):
     at(app, "2026-02-27T00:00:00Z")  # before the fixture deadline
     cap = signup(client, "cap@example.com")
