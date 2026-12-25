@@ -190,6 +190,12 @@ def test_login_logout_and_sessions(client):
     assert client.get("/api/v1/me", headers=h).status_code == 401
 
 
+def test_account_page_has_a_plain_title_and_one_password_form(client):
+    page = client.get("/me", headers=ORG).text
+    assert "<title>My hackathons · Arbiter</title>" in page
+    assert page.count('id="pw-cur"') == 1
+
+
 def test_password_change_revokes_other_sessions(client):
     h1 = signup(client, "pw@example.com", password="password123")
     h2 = login(client, "pw@example.com", "password123")
