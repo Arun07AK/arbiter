@@ -92,7 +92,7 @@ Injected CSS can restyle a page but cannot run code; moving the styles into `app
 |---|---|---|
 | Forged certificate or judge record | Ed25519 signatures over canonical JSON; public key at `/.well-known/arbiter-key.json`; offline verifier | tested |
 | Results edited after publication | public results come from a frozen snapshot whose SHA-256 is displayed | tested |
-| Silent edits in the database | hash chained audit log; the Audit tab names the first broken row | tested |
+| Silent edits to the audit log | hash chain over who, what, when and the details (the displayed name is not covered, see DATA-MODEL.md); the Audit tab names the first broken row | tested |
 | Whole chain rewritten by someone with DB access | the head hash is included in exports and the results snapshot, so a copy held by anyone else exposes the rewrite | residual: tamper evident, not tamper proof |
 | Signing key theft | key file is `0600` in the data volume, never served; key id in every record allows rotation | residual: rotation is manual |
 | Webhook spoofing | HMAC-SHA256 signature over the body with a per webhook secret | tested |

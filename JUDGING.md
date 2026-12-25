@@ -206,4 +206,5 @@ python tools/verify_record.py http://localhost:8080/api/v1/records/<id> --key <p
 ```
 
 The audit log is hash chained (`hash = sha256(prev_hash + canonical row)`); the Audit tab verifies
-the chain and names the first broken row if anyone edits the database directly.
+the chain and names the first broken row if anyone edits a hashed column directly in the database.
+[DATA-MODEL.md](DATA-MODEL.md) lists what the hash covers.
