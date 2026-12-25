@@ -81,7 +81,7 @@ audit_log (hash chained, global)
 |---|---|---|
 | `webhooks` | `event_id`, `url`, `secret`, `event_types`, `active` | `secret` signs deliveries with HMAC-SHA256. |
 | `webhook_deliveries` | `webhook_id`, `event_type`, `payload`, `status`, `response_code`, `attempts`, `error` | A delivery log organizers can inspect. |
-| `audit_log` | `id`, `event_id`, `actor_id`, `actor_label`, `action`, `target_type`, `target_id`, `detail` (JSON), `ip_hash`, `created_at`, `prev_hash`, `hash` (unique) | Append only. `hash = sha256(prev_hash + canonical row)`, so editing or deleting any row breaks verification from that row on. The head hash is included in exports and the results snapshot. |
+| `audit_log` | `id`, `event_id`, `actor_id`, `actor_label`, `action`, `target_type`, `target_id`, `detail` (JSON), `ip_hash`, `created_at`, `prev_hash`, `hash` (unique) | Append only. `hash = sha256(prev_hash + canonical JSON of event_id, actor_id, action, target_type, target_id, detail and created_at)`, so editing any of those, or deleting a row that has later rows, breaks verification from that point on. Not covered: `actor_label` (the displayed name) and `ip_hash`; use `actor_id` to tell who acted. Deleting the newest rows only shows up against a saved head hash. The head hash is included in exports and the results snapshot. |
 
 ## How the fixture maps onto this schema
 
