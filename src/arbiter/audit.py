@@ -17,7 +17,7 @@ from datetime import datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session as DB
 
-from .db import utcnow
+from .db import lock_for_write, utcnow
 from .models import AuditEntry
 
 GENESIS = "0" * 64
@@ -61,6 +61,7 @@ def record(
     ip_hash: str = "",
 ) -> AuditEntry:
     """Append one entry. Call inside the same transaction as the change it describes."""
+    lock_for_write(db)  # two entries must never be chained to the same head
     prev = head_hash(db)
     e = AuditEntry(
         event_id=event_id,
